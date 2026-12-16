@@ -124,6 +124,9 @@ class RuleReasoner:
                 "known_pattern": learning["ref"] if learning else None}
 
     def plan(self, p: dict, context: list[dict]) -> dict:
+        if "unknown" in p["hypothesis"].lower() or not p.get("deploys"):
+            return {"options": [{"action": "escalate to a human", "command": "page secondary on-call", "chosen": True,
+                                 "why": "no confident diagnosis; no runbook fix applies"}], "cites": []}
         d = p["deploys"][0]
         rollback = {"action": f"roll back {p['service']} to {d['previous']}",
                     "command": f"deployctl rollback {p['service']} --to {d['previous']}", "chosen": True,
@@ -190,9 +193,15 @@ class ClaudeReasoner(RuleReasoner):
             result = json.loads(match.group(0)) if match else None
         except json.JSONDecodeError:
             result = None
-        if not isinstance(result, dict):
+        required = {"rule_out": ["verdicts"], "diagnose": ["hypothesis", "confidence", "signals"],
+                    "plan": ["options"], "postmortem": ["summary", "root_cause", "learnings"]}[task]
+        if isinstance(result, dict) and task == "plan" and not any(o.get("chosen") for o in result.get("options", [])):
+            result = None
+        if isinstance(result, dict) and task == "diagnose":
+            result.setdefault("cites", []); result.setdefault("known_pattern", None)
+        if not isinstance(result, dict) or any(k not in result for k in required):
             result, _ = super().run(task, payload, context)
-            result["fallback"] = "model reply was not JSON; used rules"
+            result["fallback"] = "model reply was not usable JSON; used rules"
         return result, usage
 
 

@@ -33,11 +33,20 @@ def make_approver(auto: bool, name: str):
 
 def report(ws: Workspace) -> None:
     rows = ws.ledger.report()
+    try:
+        m = ws.meko.call("datapack_metrics", datapack_id=ws.datapack_id, conversation_id=ws.boot_conversation())
+    except Exception:  # noqa: BLE001
+        m = {}
     print()
     print(f"  {'incident':<9} {'service':<13} {'steps':>5} {'sim. min to mitigate':>21} {'tokens sent':>12} {'no-memory baseline':>19}  known pattern")
     for inc, svc, steps, mins, tok, base, known, _ in rows:
         print(f"  {inc:<9} {svc:<13} {steps:>5} {mins:>21} {tok:>12,} {base:>19,}  {'yes' if known else 'no'}")
     print(paint(f"  ledger: {ws.ledger.kind}. Minutes are simulated per step type; tokens are prompt size / 4.", "dim"))
+    if m.get("context_efficiency"):
+        e, rel, size = m["context_efficiency"], m.get("context_relevance") or {}, m.get("context_size") or {}
+        print(f"  Meko datapack_metrics: {m.get('searches')} searches over a {size.get('tokens', 0):,}-token datapack; "
+              f"Meko's estimate {e.get('tokens_sent', 0):,} tokens sent, {e.get('tokens_saved', 0):,} saved "
+              f"({e.get('saved_pct')}%); relevance {rel.get('relevant_pct')}% high or mid")
     print()
 
 
@@ -88,7 +97,8 @@ def main(argv: list[str] | None = None) -> None:
         print(); run_incident(ws, "INC-102", reasoner, approver)
         report(ws)
         print_trail(load_trail(ws, "INC-102"), verify_evidence(ws, load_trail(ws, "INC-102")))
-    say("meko", paint(f"Meko tool calls this run: {len(ws.meko.calls)} ({len(set(ws.meko.calls))} distinct tools)", "dim"))
+    if ws.meko.calls:
+        say("meko", paint(f"Meko tool calls this run: {len(ws.meko.calls)} ({len(set(ws.meko.calls))} distinct tools)", "dim"))
 
 
 if __name__ == "__main__":

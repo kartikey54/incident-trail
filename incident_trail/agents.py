@@ -13,6 +13,7 @@ plan and metadata (citations, evidence hashes, tokens). That is the decision log
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -64,9 +65,12 @@ class Workspace:
 
     @property
     def datapack_id(self) -> str:
-        if not self.state_file.exists():
-            raise SystemExit("No datapack yet. Run `python -m incident_trail seed` first.")
-        return json.loads(self.state_file.read_text())["datapack_id"]
+        if self.state_file.exists():
+            return json.loads(self.state_file.read_text())["datapack_id"]
+        for dp in self.meko.call("datapack_list", query=DATAPACK_NAME, conversation_id=self.boot_conversation()):
+            if dp.get("datapack_name") == DATAPACK_NAME:  # no local state needed: find it in Meko
+                return dp["datapack_id"]
+        raise SystemExit("No datapack yet. Run `python -m incident_trail seed` first.")
 
     def boot_conversation(self) -> str:
         return "0" * 31 + "1"  # a fixed id for datapack-level calls that Meko wants one for
@@ -123,6 +127,7 @@ class RunState:
     approved_by: str | None = None
     known_pattern: str | None = None
     evidence: dict = field(default_factory=dict)  # filename -> sha256
+    chain: str = ""  # hash of the previous turn, so the decision log is tamper-evident
     ws: Workspace | None = None
 
 
@@ -141,6 +146,7 @@ class Agent:
         self.seen: dict[str, str] = {}  # context id -> text, so each trace turn carries what it cited
         self._t = time.monotonic()
         self._think_tokens = 0
+        self._baseline = 0
 
     def _args(self) -> dict:
         return {"agent_id": self.agent_id, "datapack_id": self.run.datapack_id, "conversation_id": self.conversation_id}
@@ -176,7 +182,8 @@ class Agent:
     def think(self, task: str, payload: dict, context: list[dict]) -> dict:
         result, usage = self.run.reasoner.run(task, payload, context)
         self.run.tokens += usage["tokens_in"]
-        self.run.baseline += self.ws_baseline_tokens(payload)
+        self._baseline = self.ws_baseline_tokens(payload)
+        self.run.baseline += self._baseline
         result["_tokens_in"] = usage["tokens_in"]
         self._think_tokens = usage["tokens_in"]
         return result
@@ -197,9 +204,12 @@ class Agent:
         meta = {"incident": r.incident["id"], "agent": self.role, "step": name, "seq": r.seq,
                 "cites": list(cites), "evidence": list(evidence), "tokens_sent": tokens,
                 "sim_minute": r.minutes, "reasoner": r.reasoner.name,
-                "latency_ms": int((time.monotonic() - self._t) * 1000), "think_tokens": self._think_tokens,
+                "elapsed_ms": int((time.monotonic() - self._t) * 1000), "think_tokens": self._think_tokens,
+                "baseline_tokens": self._baseline,
                 "cited": [{"id": c, "text": self.seen.get(c, "")[:280]} for c in cites], **(extra or {})}
-        self._think_tokens = 0
+        meta["prev_hash"] = r.chain
+        meta["turn_hash"] = r.chain = turn_hash(r.chain, input, output, reasoning)
+        self._think_tokens = self._baseline = 0
         rep = self.meko.call("conversation_add_message", input=input, output=output, reasoning=reasoning,
                              plan=json.dumps(plan), metadata=json.dumps(meta), **self._args())
         self.ws.ledger.add_decision({
@@ -209,6 +219,10 @@ class Agent:
             "evidence": json.dumps(list(evidence)), "tokens_sent": tokens})
         self._t = time.monotonic()
         return rep["message_id"]
+
+
+def turn_hash(prev: str, input: str, output: str, reasoning: str) -> str:
+    return hashlib.sha256("\x1f".join([prev, input, output, reasoning]).encode()).hexdigest()
 
 
 def _ctx_line(ctx: list[dict]) -> str:
@@ -272,7 +286,7 @@ class Triage(Agent):
             cites = [idmap.get(x, x) for v in res["verdicts"] for x in v.get("cites", [])]
             text = "; ".join(f"{v['alert']}: {'related' if v['related'] else 'unrelated'} ({v['reason']})" for v in res["verdicts"])
             self.step("rule_out", input="non-paging alerts", output=text,
-                      reasoning="Two warnings fired near the page. Check each against its runbook before chasing it.",
+                      reasoning=f"{len(res['verdicts'])} non-paging alerts fired near the page. Check each against its runbook before chasing it.",
                       plan=["ignore alerts the runbooks rule out"], cites=cites, tokens=res["_tokens_in"])
             for v in res["verdicts"]:
                 say("triage", f"rule out {v['alert']}: {'RELATED' if v['related'] else 'unrelated'} ({v['reason']})")
@@ -282,8 +296,10 @@ class Triage(Agent):
         idmap = {c["ref"]: c["id"] for c in ctx}
         cites = [idmap.get(x, x) for x in res.get("cites", [])]
         r.known_pattern = idmap.get(res.get("known_pattern") or "", None)
+        known = {"known_pattern": r.known_pattern,
+                 "known_pattern_text": self.seen.get(r.known_pattern, "")[:600]} if r.known_pattern else {}
         mem = self.remember(f"{inc['id']} hypothesis ({res['confidence']:.0%}): {res['hypothesis']}. "
-                            f"Signals: {'; '.join(res['signals'])}", "hypothesis", confidence=res["confidence"])
+                            f"Signals: {'; '.join(res['signals'])}", "hypothesis", confidence=res["confidence"], **known)
         self.step("diagnose", input="evidence + retrieved context",
                   output=f"{res['hypothesis']} (confidence {res['confidence']:.0%})",
                   reasoning="Signals: " + "; ".join(res["signals"]),
@@ -308,7 +324,8 @@ class Remediation(Agent):
                               **self._args()).get("results", [])
         if not hits:  # semantic search has a similarity floor; fall back to listing triage's memories
             rows = self.meko.call("memory_get_all", **dict(self._args(), agent_id="triage-agent")).get("memories", [])
-            hits = [{"id": m["id"], "memory": m["data"]} for m in rows if m["data"].startswith(f"{inc['id']} hypothesis")]
+            hits = [{"id": m["id"], "memory": m["data"], "metadata": {}} for m in rows
+                    if m["data"].startswith(f"{inc['id']} hypothesis")]
         if not hits:
             raise RuntimeError("remediation found no hypothesis in shared memory")
         hyp = hits[0]
@@ -316,6 +333,13 @@ class Remediation(Agent):
         ctx = self.search(f"How to mitigate: {cause}", limit=8)
         ctx = [c for c in ctx if c["id"] != f"memory:{hyp['id']}"]
         ctx.insert(0, {"kind": "memory", "id": f"memory:{hyp['id']}", "text": hyp["memory"], "ref": "H0"})
+        hmeta = hyp.get("metadata") or {}
+        lesson = hmeta.get("known_pattern")
+        if lesson:  # triage matched an approved lesson: put it first, so the plan is built on it
+            ctx = [c for c in ctx if c["id"] != lesson]
+            ctx.insert(1, {"kind": "learning", "id": lesson, "text": hmeta.get("known_pattern_text", ""), "ref": "L0"})
+        for c in ctx[:2]:
+            self.seen[c["id"]] = c["text"]
         self.step("recall", input="memory_search incident=" + inc["id"] + " kind=hypothesis",
                   output=f"read triage hypothesis memory:{hyp['id'][:8]} + {_ctx_line(ctx[1:])}",
                   reasoning="Remediation starts from what triage wrote to shared memory, not from a copy passed in code.",
@@ -333,10 +357,13 @@ class Remediation(Agent):
                       f"; rejected: {o['action']} ({o['why']})" for o in res["options"] if not o.get("chosen")),
                   reasoning=" | ".join(f"{'*' if o.get('chosen') else 'x'} {o['action']}: {o['why']}" for o in res["options"]),
                   plan=[chosen["command"]], cites=[f"memory:{hyp['id']}"] + [idmap.get(x, x) for x in res.get("cites", []) if idmap.get(x, x) != f"memory:{hyp['id']}"],
-                  tokens=res["_tokens_in"], sim="plan_known" if r.known_pattern else "plan")
+                  tokens=res["_tokens_in"], sim="plan_known" if lesson and len(res["options"]) == 1 else "plan")
         for o in res["options"]:
             mark = "CHOSEN  " if o.get("chosen") else "rejected"
             say("remediation", f"{mark} {o['action']}: {o['why']}")
+
+        if chosen["command"].startswith("page "):
+            raise SystemExit(f"{inc['id']}: no safe automated fix; escalated to a human. The trail so far is in Meko.")
 
         # 3. approval: production change policy needs a human
         ok, who = r.approver(f"{chosen['command']}  (incident {inc['id']})")
@@ -377,6 +404,11 @@ class Postmortem(Agent):
         inc, r = self.run.incident, self.run
         mems = self.meko.call("memory_search", query=f"{inc['id']} hypothesis outcome", filters=json.dumps(
             {"incident": inc["id"]}), limit=10, **self._args()).get("results", [])
+        if not mems:  # similarity floor: fall back to listing the newest memories
+            rows = self.meko.call("memory_get_all", **self._args()).get("memories", [])
+            mems = [{"id": m["id"], "memory": m["data"], "metadata": {
+                "kind": m["data"].split(" ", 2)[1] if m["data"].startswith(inc["id"]) else "", "agent": m["agent_id"]}}
+                for m in rows if m["data"].startswith(inc["id"] + " ")]
         by_kind = {(m.get("metadata") or {}).get("kind"): m for m in mems}
         hyp = by_kind.get("hypothesis", {}).get("memory", "")
         self.step("recall", input=f"memory_search incident={inc['id']}",
@@ -440,8 +472,12 @@ def restore_from_trace(ws: Workspace, run: RunState) -> set[str]:
         role, step = md.get("agent"), md.get("step")
         done.add(f"{role}:{step}")
         run.seq = max(run.seq, int(md.get("seq") or 0))
+        if role == "human":
+            continue
         run.steps += 1
         run.tokens += int(md.get("think_tokens") or 0)
+        run.baseline += int(md.get("baseline_tokens") or 0)
+        run.chain = md.get("turn_hash") or run.chain
         run.minutes = max(run.minutes, int(md.get("sim_minute") or 0))
         run.evidence.update(md.get("evidence_files") or {})
         if step == "diagnose":
@@ -482,23 +518,43 @@ def run_incident(ws: Workspace, incident_id: str, reasoner: RuleReasoner,
 
 
 def review_learnings(ws: Workspace, incident_id: str, approve: bool, reviewer: str) -> list[str]:
+    """The human gate: proposed lessons become team knowledge only through this step."""
+    from .replay import load_trail
+
     meko, dp = ws.meko, ws.datapack_id
     conv = meko.call("conversation_create", agent_id="oncall-human", datapack_id=dp, title=f"{incident_id} learning review",
                      session_id=f"{incident_id}:review", metadata=json.dumps({"incident": incident_id, "agent": "human"}))["id"]
     hits = meko.call("memory_search", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
                      query="learning pattern fix guardrail connection pool deploy", limit=10,
                      filters=json.dumps({"incident": incident_id, "kind": "learning"})).get("results", [])
+    if not hits:  # similarity floor: list the postmortem agent's memories for this incident instead
+        pm = meko.call("conversation_create", agent_id="postmortem-agent", datapack_id=dp,
+                       session_id=f"{incident_id}:postmortem", title=f"{incident_id} postmortem")["id"]
+        rows = meko.call("memory_get_all", agent_id="postmortem-agent", datapack_id=dp, conversation_id=pm,
+                         run_id=pm).get("memories", [])
+        hits = [{"id": m["id"], "memory": m["data"]} for m in rows if not m["data"].startswith(incident_id + " ")]
     for h in hits:
         say("human", f"learning {h['id'][:8]}: {h['memory'][:120]}...")
     if not hits or not approve:
         return []
     ids = [h["id"] for h in hits]
     rep = meko.call("memory_promote", agent_id="oncall-human", datapack_id=dp, conversation_id=conv, memory_ids=json.dumps(ids))
-    meko.call("conversation_add_message", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
-              input=f"review {len(ids)} proposed learnings from {incident_id}",
-              output=f"approved and promoted {len(rep.get('inserted_ids', []))} to collective memory",
-              reasoning="Reviewed against the postmortem evidence.", plan=json.dumps(["share with every agent"]),
-              metadata=json.dumps({"incident": incident_id, "agent": "human", "step": "approve_learnings",
-                                   "reviewer": reviewer, "promoted": rep.get("inserted_ids", [])}))
-    say("human", f"{reviewer} approved {len(rep.get('inserted_ids', []))} learnings -> memory_promote -> shared team knowledge")
-    return rep.get("inserted_ids", [])
+    promoted = rep.get("inserted_ids", [])
+    trail = load_trail(ws, incident_id)
+    seq = max([(t.get("metadata") or {}).get("seq", 0) for t in trail] + [0]) + 1
+    prev = next(((t.get("metadata") or {}).get("turn_hash", "") for t in reversed(trail)), "")
+    inp, out = f"review {len(ids)} proposed learnings from {incident_id}", f"approved and promoted {len(promoted)} to collective memory"
+    why = "Reviewed against the postmortem and its evidence. Approved lessons are shared with every agent."
+    msg = meko.call("conversation_add_message", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
+                    input=inp, output=out, reasoning=why, plan=json.dumps(["share with every agent"]),
+                    metadata=json.dumps({"incident": incident_id, "agent": "human", "step": "approve_learnings",
+                                         "seq": seq, "reviewer": reviewer, "promoted": promoted,
+                                         "cites": [f"learning:{i}" for i in promoted],
+                                         "cited": [{"id": f"learning:{h['id']}", "text": h["memory"][:280]} for h in hits],
+                                         "prev_hash": prev, "turn_hash": turn_hash(prev, inp, out, why)}))
+    ws.ledger.add_decision({"incident_id": incident_id, "seq": seq, "agent": "human", "step": "approve_learnings",
+                            "summary": f"{out} (reviewer: {reviewer})", "meko_conversation_id": conv,
+                            "meko_message_id": msg["message_id"], "cites": json.dumps(promoted), "evidence": "[]",
+                            "tokens_sent": 0})
+    say("human", f"{reviewer} approved {len(promoted)} learnings -> memory_promote -> shared team knowledge")
+    return promoted

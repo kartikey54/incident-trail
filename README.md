@@ -23,10 +23,10 @@ And when the auditor asks *"why did the agent roll back production?"*, the only 
 IncidentTrail fixes both problems with one shared Meko datapack:
 
 1. **Three agents, one memory.** A triage agent, a remediation agent and a postmortem agent hand work to each other through Meko, not through code.
-2. **Every decision is traced.** Each step is a Meko conversation turn with its input, output, reasoning, plan, the exact context it used, the evidence hashes, tokens and latency.
+2. **Every decision is traced.** Each step is a Meko conversation turn with its input, output, reasoning, plan, the exact context it used (with the cited text), the evidence hashes and tokens. Each turn also carries the hash of the turn before it, so the log is tamper-evident.
 3. **Humans approve what matters.** Production changes need an on-call approval. Lessons need a human review before they become team knowledge.
 4. **The team learns.** Approved lessons are promoted to collective memory. The next similar incident finds them on the first search.
-5. **Anyone can audit it.** A separate process rebuilds the whole decision log from Meko alone, re-hashes every piece of evidence, and explains any decision in plain English.
+5. **Anyone can audit it.** A separate process rebuilds the whole decision log from the Meko datapack alone, re-hashes every piece of evidence, checks the hash chain, and explains any decision in plain English.
 
 ## What happens in the demo
 
@@ -34,12 +34,12 @@ IncidentTrail fixes both problems with one shared Meko datapack:
 |---|---|---|
 | What the agents know | 7 runbooks | 7 runbooks **+ 1 approved lesson from INC-101** |
 | Triage | stores evidence, searches, rules out 2 noisy alerts, diagnoses | finds the lesson on its first search, diagnoses at once |
-| Remediation | weighs 3 options, picks rollback, asks a human | one option, backed by the lesson, asks a human |
+| Remediation | weighs 3 options, picks rollback, asks a human | reads the lesson triage matched, one option, asks a human |
 | Postmortem | writes it, proposes 2 lessons | writes it, records a *confirmation* instead of a duplicate lesson |
 | Agent steps | 12 | 11 |
 | Simulated minutes to mitigate | 32 | 12 |
-| Context tokens sent to the reasoner | 2,237 | 1,663 |
-| Same calls with no memory (every runbook + all data + past traces) | 10,504 | 15,801 |
+| Context tokens sent to the reasoner | 2,237 | 1,750 |
+| Same calls with no memory (every runbook + all data + past traces) | 10,504 | 16,052 |
 
 Numbers come from `python -m incident_trail report` after `demo`. Read [the honest notes](#honest-notes) before quoting them.
 
@@ -83,12 +83,13 @@ flowchart LR
 | **Memory** | Triage writes its hypothesis with `memory_add` (metadata: incident, kind, confidence). Remediation reads it back with `memory_search` + metadata `filters`. No hand-off in code. |
 | **Learning** | The postmortem agent proposes lessons as memories. A human reviews them. `memory_promote` moves them into collective memory and the knowledge base. |
 | **Sharing context to improve it** | INC-102's first `context_search` returns the promoted lesson from INC-101. Triage skips the broad investigation. The postmortem records a confirmation instead of a duplicate. |
-| **Conversations + decision traces** | One conversation per agent per incident. Each step is a `conversation_add_message` with `input`, `output`, `reasoning`, `plan` and metadata: citations with the cited text, evidence hashes, tokens, latency, simulated clock. |
+| **Conversations + decision traces** | One conversation per agent per incident, plus one for the human review. Each step is a `conversation_add_message` with `input`, `output`, `reasoning`, `plan` and metadata: citations with the cited text, evidence hashes, tokens, elapsed time, simulated clock, and a hash chained to the previous turn. |
 | **Artifacts** | Alerts, logs, deploys, metrics and the postmortem are stored with `artifact_put`. The audit re-fetches each with `artifact_get` and re-hashes it. |
 | **Datapacks** | One datapack per team (`incident-trail`). `datapack_create`, `datapack_update`, `datapack_list`, `datapack_delete`. |
-| **Postgres** | The incident ledger (`DATABASE_URL=postgresql://...`). YugabyteDB's YSQL speaks the same protocol. |
+| **Postgres** | The incident ledger (`DATABASE_URL=postgresql://...`). YugabyteDB's YSQL speaks the same protocol. Tested with PostgreSQL 16. |
+| **Metrics** | `report` adds Meko's own `datapack_metrics`: searches, datapack size, Meko's token-savings estimate and relevance. |
 
-The demo makes about 100 Meko tool calls across 16 tools.
+The demo makes about 110 Meko tool calls across 17 tools.
 
 ## Quick start
 
@@ -140,26 +141,29 @@ python3 -m incident_trail reset
 
 ### Explain one decision in under two minutes
 
+This is INC-102's plan step. The lesson from INC-101 is right there, with who approved the change.
+
 ```
-$ python3 -m incident_trail explain INC-101 6
-Decision #6 of INC-101: the remediation agent chose a fix.
+$ python3 -m incident_trail explain INC-102 5
+Decision #5 of INC-102: the remediation agent chose a fix.
 
   It was given:   hypothesis + runbooks + learnings
-  It decided:     chosen: roll back checkout-api to v2.13.2 (deployctl rollback checkout-api --to v2.13.2);
-                  rejected: raise the pool size by hand (runbook says not to: hides the real change and drifts from git);
-                  rejected: restart pods (no leak suspected; the low pool size would come straight back)
+  It decided:     chosen: roll back payments-api to v3.1.4 (deployctl rollback payments-api --to v3.1.4)
+  Because:        * roll back payments-api to v3.1.4: a deploy in the last 30 minutes lowered the pool size; rollback restores code and config; the same fix was approved as team knowledge after an earlier incident
   It relied on:
-    - shared memory (memory:e241ffac-3162): (triage-agent) INC-101 hypothesis (95%): Connection pool exhausted:
-      v2.14.0 lowered DB_POOL_MAX from 50 to 5 ...
-    - runbook (kb:0f708853-1cf3-427): ... Mitigation - If a deploy in the last 30 minutes changed the pool size, roll back ...
-  Next it planned: deployctl rollback checkout-api --to v2.13.2
+    - shared memory (memory:0d7e5766-6776): INC-102 hypothesis (97%): Connection pool exhausted: v3.2.0 lowered spring.datasource.hikari.maximumPoolSize from 40 to 4. Signals: repeated pool timeout errors
+    - approved team lesson (learning:8e84e5a1-27): Pattern: API 5xx after a deploy, logs full of connection pool timeouts ('timeout acquiring connection', 'Connection is not available'), pool saturated, database
+    - runbook (kb:d952f09e-576f-4f9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion > Mitigation  - If a deploy in the last 30 minutes changed the pool size, rol
+  Next it planned: deployctl rollback payments-api --to v3.1.4
   Human sign-off: APPROVED by on-call engineer (--yes)
-  Meko record:    conversation 27b90c2e..., message ...
+  Cost:           848 context tokens, reasoner rules
+  Integrity:      turn hash 91397d5a95633ff2... chained to the previous decision
+  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message e4e8b6cc03b646af5e4d4f7e7a40fabc
 ```
 
 ### Stop and resume
 
-Say no at the approval prompt. The run stops and the rejection is recorded. `run INC-101 --resume` reads the trace back from Meko, skips the agents that already finished, restores the evidence hashes and the step counter, and continues. The audit shows the rejected attempt and the approved one.
+Say no at the approval prompt. The run stops and the rejection is recorded. `run INC-101 --resume` reads the trace back from Meko, skips the agents that already finished, restores the evidence hashes, step counter, tokens and hash chain, and continues. The audit shows the rejected attempt and the approved one. A test covers this.
 
 ## Tests
 
@@ -167,7 +171,7 @@ Say no at the approval prompt. The run stops and the rejection is recorded. `run
 python3 -m unittest discover -s tests -v
 ```
 
-Unit tests cover the reasoner, the ledger and the MCP client (JSON and event-stream replies, in-band errors). The end-to-end test runs both incidents against a real Meko in a throwaway datapack and checks that INC-102 uses the promoted lesson, takes fewer steps and tokens, and that every evidence hash verifies. It skips itself when no Meko is running.
+Unit tests cover the reasoner, the ledger and the MCP client (JSON and event-stream replies, in-band errors). The end-to-end tests run against a real Meko in throwaway datapacks. One checks that INC-102 finds the promoted lesson, builds its plan on it, takes fewer steps and tokens, that every evidence hash and the hash chain verify, and that the human lesson approval is explainable. The other rejects a rollback, resumes from the trace and checks nothing ran twice. They skip themselves when no Meko is running.
 
 ## Project layout
 
@@ -189,7 +193,7 @@ tests/
 
 - **All data is synthetic.** Services, alerts, logs and runbooks were written for this demo.
 - **Nothing touches real infrastructure.** "Execute" is simulated. The after-fix metrics come from the incident file.
-- **The default reasoner is a small rule engine**, so the demo is reproducible and needs no model key. The Claude reasoner sends the same prompt and gets the same JSON shape back. Both write the same traces.
+- **The default reasoner is a small rule engine**, so the demo is reproducible and needs no model key. The Claude reasoner sends the same prompt and gets the same JSON shape back. Both write the same trace format. Claude mode was run end to end against both incidents; the recorded demo uses the rule engine. In that Claude run the remediation agent cited the INC-101 outcome memory, but the stricter known-pattern match did not fire, so INC-102 did not get shorter. Tuning that is open work.
 - **Minutes to mitigate are simulated** from a fixed cost per step type (for example, ruling out alerts costs 9 minutes). They show the shape of the gain, not a measurement.
 - **Tokens are estimates**: prompt characters divided by 4 for the rule reasoner, and the API's reported input tokens for Claude. The baseline is what the same calls would send with no memory: every runbook, all incident data and all past traces. It is one deterministic run, not a benchmark.
 - **The approvals in `demo` are automatic** (the rollback and the lessons), and the trace records them as automatic. `run` without `--yes` asks a person; `learnings` without `--approve` only lists.
