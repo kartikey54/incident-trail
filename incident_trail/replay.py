@@ -1,0 +1,171 @@
+"""Rebuild an incident's decision log from Meko alone.
+
+This runs as its own process and reads nothing the agents kept in memory or in
+the SQL ledger: only Meko conversations, their turns and the evidence
+artifacts. Each evidence hash is fetched back and re-hashed, so a tampered or
+missing artifact shows up as a failed check.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+
+from .agents import Workspace, paint, say
+
+AGENTS = ["triage-agent", "remediation-agent", "postmortem-agent", "oncall-human"]
+
+
+def load_trail(ws: Workspace, incident_id: str) -> list[dict]:
+    meko, dp = ws.meko, ws.datapack_id
+    turns = []
+    for agent in AGENTS:
+        convs = meko.call("conversation_list", agent_id=agent, datapack_id=dp, limit=200).get("conversations", [])
+        for c in convs:
+            if (c.get("metadata") or {}).get("incident") != incident_id:
+                continue
+            owner = c.get("agent_id") or agent
+            if owner != agent:
+                continue  # conversation_list also returns other agents' conversations; read each once, as its owner
+            full = meko.call("conversation_get", agent_id=owner, datapack_id=dp, conversation_id=c["id"], include_messages=True)
+            for m in full.get("messages", []):
+                m["agent"] = agent
+                m["conversation_id"] = c["id"]
+                turns.append(m)
+    turns.sort(key=lambda m: ((m.get("metadata") or {}).get("seq", 10_000), m.get("created_at", "")))
+    return turns
+
+
+def verify_evidence(ws: Workspace, turns: list[dict]) -> dict[str, bool]:
+    checked: dict[str, bool] = {}
+    for t in turns:
+        for h in (t.get("metadata") or {}).get("evidence", []):
+            if h in checked:
+                continue
+            try:
+                data = ws.meko.get_artifact(t["conversation_id"], h, agent_id=t["agent"], datapack_id=ws.datapack_id)
+                checked[h] = hashlib.sha256(data).hexdigest() == h
+            except Exception:  # noqa: BLE001
+                checked[h] = False
+    return checked
+
+
+def print_trail(turns: list[dict], checks: dict[str, bool]) -> None:
+    for t in turns:
+        md = t.get("metadata") or {}
+        who = t["agent"].replace("-agent", "").replace("oncall-", "")
+        step = md.get("step", "?")
+        say(who, f"#{md.get('seq', '-'):>2} {step:<17} {t['output'][:110]}")
+        if t.get("reasoning"):
+            print(paint(f"{'':>14}why: {t['reasoning'][:140]}", "dim"))
+        cites = md.get("cites") or []
+        if cites:
+            print(paint(f"{'':>14}used: {', '.join(c.split(':')[0] + ':' + c.split(':')[1][:8] for c in cites[:6])}", "dim"))
+        ev = md.get("evidence") or []
+        if ev:
+            marks = " ".join(f"{h[:8]} {'ok' if checks.get(h) else 'FAILED'}" for h in ev)
+            print(paint(f"{'':>14}evidence re-hashed: {marks}", "dim"))
+    ok = sum(checks.values())
+    say("meko", f"{len(turns)} decisions replayed from Meko; evidence integrity {ok}/{len(checks)} verified")
+
+
+def write_html(turns: list[dict], checks: dict[str, bool], incident_id: str, path: str) -> None:
+    rows = []
+    for t in turns:
+        md = t.get("metadata") or {}
+        ev = "".join(f"<span class='h {'ok' if checks.get(h) else 'bad'}'>{h[:10]}</span>" for h in md.get("evidence") or [])
+        cites = "".join(f"<span class='c'>{html.escape(c.split(':')[0])}:{html.escape(c.split(':')[1][:8])}</span>" for c in (md.get("cites") or [])[:6])
+        expl = ""
+        if isinstance(md.get("seq"), int):
+            expl = f"<details><summary>explain this decision</summary><pre>{html.escape(explain(turns, md['seq'], checks))}</pre></details>"
+        rows.append(f"""<li class='{html.escape(t['agent'])}'><div class='meta'><b>#{md.get('seq', '-')}</b> {html.escape(t['agent'])}
+          <i>{html.escape(md.get('step', ''))}</i><time>{html.escape(t.get('created_at', '')[:19])}</time></div>
+          <div class='out'>{html.escape(t['output'])}</div><div class='why'>{html.escape(t.get('reasoning') or '')}</div>
+          <div class='refs'>{cites}{ev}</div>{expl}<div class='id'>meko message {html.escape(t.get('message_id', ''))}</div></li>""")
+    ok = sum(checks.values())
+    doc = f"""<!doctype html><meta charset=utf-8><title>{incident_id} decision log</title>
+<style>body{{font:15px/1.45 ui-sans-serif,system-ui;background:#0e1116;color:#e6e6e6;max-width:980px;margin:40px auto;padding:0 20px}}
+h1{{font-weight:600;letter-spacing:-.01em}} .sub{{color:#9aa4b2}} ol{{list-style:none;padding:0;border-left:2px solid #2a313c}}
+li{{margin:0 0 14px 0;padding:10px 16px;position:relative}} li:before{{content:'';position:absolute;left:-7px;top:16px;width:12px;height:12px;border-radius:50%;background:#5b6573}}
+li.triage-agent:before{{background:#2dd4bf}} li.remediation-agent:before{{background:#fbbf24}} li.postmortem-agent:before{{background:#c084fc}} li.oncall-human:before{{background:#4ade80}}
+.meta{{color:#9aa4b2;font-size:13px}} .meta i{{color:#e6e6e6;font-style:normal;margin-left:6px}} time{{float:right}}
+.out{{margin:4px 0;font-weight:500}} .why{{color:#b8c0cc;font-size:14px}} .refs span{{display:inline-block;font:12px ui-monospace,monospace;margin:6px 6px 0 0;padding:1px 6px;border-radius:4px;background:#1b2130}}
+details{{margin-top:8px}} summary{{cursor:pointer;color:#7dd3fc;font-size:13px}} pre{{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6}} .h.ok{{color:#4ade80}} .h.bad{{color:#f87171}} .id{{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px}}</style>
+<h1>{incident_id}: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. {len(turns)} decisions.
+Evidence re-hashed: {ok}/{len(checks)} verified.</p><ol>{''.join(rows)}</ol>"""
+    with open(path, "w") as fh:
+        fh.write(doc)
+
+
+def ask(ws: Workspace, question: str) -> list[dict]:
+    """Answer 'why' questions with cited context from the shared datapack."""
+    meko, dp = ws.meko, ws.datapack_id
+    conv = meko.call("conversation_create", agent_id="auditor", datapack_id=dp, title="audit questions",
+                     session_id="auditor", metadata=json.dumps({"agent": "auditor"}))["id"]
+    rep = meko.call("context_search", agent_id="auditor", datapack_id=dp, conversation_id=conv, query=question, limit=5)
+    res = rep.get("results", {})
+    out = []
+    for m in res.get("memory") or []:
+        md = m.get("metadata") or {}
+        out.append(("memory", m["memory"], f"memory:{m['id'][:8]} by {md.get('meko_agent_id')} in conversation {str(md.get('meko_conversation_id'))[:8]}"))
+    for c in ((res.get("conversation") or {}).get("hits") or [])[:3]:
+        out.append(("decision", c["content"].replace("\n\n", " -> "), f"message:{c['message_id'][:8]}"))
+    for k in (res.get("knowledge_base") or [])[:3]:
+        kind = "learning" if (k.get("metadata_filters") or {}).get("source") == "memory" else "runbook"
+        out.append((kind, k["chunk_text"].replace("\n", " "), f"kb:{k['id'][:8]}"))
+    say("auditor", f"Q: {question}")
+    for kind, text, ref in out:
+        print(f"  {paint(f'{kind.upper():<9}', 'meko')} {text[:150]}")
+        print(paint(f"            {ref}", "dim"))
+    ts = rep.get("token_savings") or {}
+    if ts:
+        say("meko", f"context_search token estimate: {ts.get('total_tokens')} sent, {ts.get('tokens_saved')} saved")
+    return [dict(kind=k, text=t, ref=r) for k, t, r in out]
+
+
+STEP_WORDS = {
+    "observe": "saved the raw evidence", "recall": "looked up what the team already knows",
+    "rule_out": "checked the other alerts against their runbooks", "diagnose": "named the most likely cause",
+    "plan": "chose a fix", "approval": "asked a human to approve the change", "execute": "applied the fix",
+    "verify": "checked that the fix worked", "write": "wrote the postmortem",
+    "propose_learnings": "proposed lessons for the team", "confirm_learning": "matched this incident to an approved lesson",
+    "approve_learnings": "a human approved lessons as team knowledge",
+}
+
+
+def explain(turns: list[dict], seq: int, checks: dict[str, bool]) -> str:
+    """A plain-English account of one decision, built only from its trace."""
+    t = next((x for x in turns if (x.get("metadata") or {}).get("seq") == seq), None)
+    if t is None:
+        raise SystemExit(f"No decision #{seq} in this trace.")
+    md = t.get("metadata") or {}
+    agent = md.get("agent", t["agent"])
+    approvals = [x for x in turns if (x.get("metadata") or {}).get("step") == "approval"]
+    approval = next((x for x in approvals if (x.get("metadata") or {}).get("seq", 0) >= seq), approvals[-1] if approvals else None)
+    lines = [
+        f"Decision #{seq} of {md.get('incident')}: the {agent} agent {STEP_WORDS.get(md.get('step'), md.get('step'))}.",
+        "",
+        f"  It was given:   {t['input'][:220]}",
+        f"  It decided:     {t['output'][:300]}",
+        f"  Because:        {(t.get('reasoning') or '-')[:400]}",
+    ]
+    cited = md.get("cited") or [{"id": c, "text": ""} for c in md.get("cites", [])]
+    if cited:
+        lines.append("  It relied on:")
+        for c in cited[:6]:
+            kind = c["id"].split(":")[0]
+            label = {"kb": "runbook", "learning": "approved team lesson", "memory": "shared memory",
+                     "msg": "earlier agent step"}.get(kind, kind)
+            lines.append(f"    - {label} ({c['id'][:20]}): {c['text'][:160].replace(chr(10), ' ')}")
+    files = {v: k for k, v in (md.get("evidence_files") or {}).items()}
+    for h in md.get("evidence") or []:
+        lines.append(f"  Evidence:       {files.get(h, 'artifact')} sha256 {h[:16]}... "
+                     f"{'matches the stored copy' if checks.get(h) else 'DOES NOT MATCH'}")
+    if t.get("plan"):
+        lines.append(f"  Next it planned: {'; '.join(t['plan'])[:200]}")
+    if approval and md.get("step") in ("plan", "approval", "execute", "verify"):
+        lines.append(f"  Human sign-off: {approval['output']}")
+    lines.append(f"  Cost:           {md.get('tokens_sent', 0)} context tokens, {md.get('latency_ms', '?')} ms, reasoner {md.get('reasoner', '?')}")
+    lines.append(f"  Meko record:    conversation {t['conversation_id']}, message {t.get('message_id')}")
+    return "\n".join(lines)

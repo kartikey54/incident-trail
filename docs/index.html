@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>IncidentTrail: SRE agents that show their work</title>
+<style>
+body{font:17px/1.55 ui-sans-serif,system-ui;background:#0e1116;color:#e6e6e6;max-width:820px;margin:64px auto;padding:0 22px}
+h1{font-size:40px;letter-spacing:-.02em;margin:0 0 8px} .lede{color:#b8c0cc;font-size:20px;margin:0 0 36px}
+a{color:#7dd3fc} .card{display:block;padding:18px 20px;margin:0 0 12px;border:1px solid #2a313c;border-radius:10px;text-decoration:none;color:#e6e6e6}
+.card:hover{border-color:#7dd3fc} .card b{display:block;font-size:18px} .card span{color:#9aa4b2;font-size:15px}
+table{border-collapse:collapse;margin:28px 0;font-size:15px} td,th{padding:6px 14px;border-bottom:1px solid #2a313c;text-align:right} td:first-child,th:first-child{text-align:left}
+.note{color:#7c8794;font-size:13px}
+</style>
+<h1>IncidentTrail</h1>
+<p class=lede>Three SRE agents share one Meko datapack. Every decision is traced with its evidence. Approved lessons become team knowledge, so the next similar incident is solved faster.</p>
+<a class=card href="audit-INC-101.html"><b>Audit report: INC-101, checkout-api</b><span>The first time. 12 decisions, rebuilt from Meko by a separate process. Click "explain this decision" on any step.</span></a>
+<a class=card href="audit-INC-102.html"><b>Audit report: INC-102, payments-api</b><span>A week later. Triage finds the approved lesson on its first search. 11 decisions.</span></a>
+<a class=card href="https://github.com/kartikey54/incident-trail"><b>Source code and setup</b><span>Python standard library + Meko. Runs end to end in about 5 seconds.</span></a>
+<a class=card href="https://github.com/kartikey54/incident-trail/releases/latest"><b>Demo video</b><span>Under 4 minutes.</span></a>
+<table><tr><th></th><th>steps</th><th>sim. minutes to mitigate</th><th>context tokens</th><th>no-memory baseline</th></tr>
+<tr><td>INC-101 (first time)</td><td>12</td><td>32</td><td>2,237</td><td>10,504</td></tr>
+<tr><td>INC-102 (lesson reused)</td><td>11</td><td>12</td><td>1,663</td><td>15,801</td></tr></table>
+<p class=note>Synthetic data. Execution is simulated. Minutes are simulated per step type and tokens are estimates; see the README's honest notes.</p>

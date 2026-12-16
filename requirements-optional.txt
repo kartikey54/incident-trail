@@ -1,0 +1,3 @@
+# The core needs only the Python standard library.
+# Postgres / YugabyteDB YSQL ledger (DATABASE_URL=postgresql://...):
+psycopg[binary]>=3.1

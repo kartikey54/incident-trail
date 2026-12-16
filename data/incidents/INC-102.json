@@ -1,0 +1,21 @@
+{
+  "id": "INC-102",
+  "title": "payments-api timeouts and 5xx",
+  "service": "payments-api",
+  "opened_at": "2026-12-09T09:41:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "payments-api", "value": "11.7%", "threshold": "2%", "fired_at": "2026-12-09T09:39:40Z", "severity": "page"},
+    {"name": "kafka_consumer_lag", "group": "analytics-events", "value": "48210", "threshold": "10000", "fired_at": "2026-12-09T09:30:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "payments-api", "version": "v3.2.0", "previous": "v3.1.4", "at": "2026-12-09T09:33:00Z", "by": "ci",
+     "config_diff": {"spring.datasource.hikari.maximumPoolSize": ["40", "4"]}}
+  ],
+  "logs": [
+    "2026-12-09T09:38:12Z ERROR payments-api HikariPool-1 - Connection is not available, request timed out after 30000ms (total=4, active=4, idle=0, waiting=97)",
+    "2026-12-09T09:38:13Z ERROR payments-api POST /v2/charges 500 cause=SQLTransientConnectionException",
+    "2026-12-09T09:38:20Z ERROR payments-api HikariPool-1 - Connection is not available, request timed out after 30000ms (total=4, active=4, idle=0, waiting=121)"
+  ],
+  "metrics": {"db_cpu_percent": 34, "db_lock_waits": 0, "pool_wait_p99_ms": 29000, "pool_active": 4, "pool_max": 4, "origin_5xx_percent": 11.7},
+  "after_fix": {"origin_5xx_percent": 0.1, "pool_wait_p99_ms": 9, "pool_active": 12, "pool_max": 40}
+}

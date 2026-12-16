@@ -1,0 +1,5 @@
+.incident-trail/
+__pycache__/
+*.pyc
+.env
+.venv/

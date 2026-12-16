@@ -1,0 +1,24 @@
+{
+  "id": "INC-101",
+  "title": "checkout-api returning 5xx",
+  "service": "checkout-api",
+  "opened_at": "2026-12-02T14:11:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "checkout-api", "value": "18.4%", "threshold": "2%", "fired_at": "2026-12-02T14:09:30Z", "severity": "page"},
+    {"name": "cdn_edge_latency_p95", "pop": "fra1", "value": "910ms", "threshold": "600ms", "fired_at": "2026-12-02T14:05:10Z", "severity": "warn"},
+    {"name": "node_disk_used_percent", "node": "log-shipper-3", "value": "88%", "threshold": "85%", "fired_at": "2026-12-02T13:58:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "checkout-api", "version": "v2.14.0", "previous": "v2.13.2", "at": "2026-12-02T14:02:00Z", "by": "ci",
+     "config_diff": {"DB_POOL_MAX": ["50", "5"], "FEATURE_GIFT_CARDS": ["false", "true"]}}
+  ],
+  "logs": [
+    "2026-12-02T14:08:51Z ERROR checkout-api pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5)",
+    "2026-12-02T14:08:52Z ERROR checkout-api POST /v1/checkout 503 upstream=db reason=pool_timeout",
+    "2026-12-02T14:08:52Z WARN  checkout-api pool: 214 requests waiting for a connection",
+    "2026-12-02T14:08:55Z ERROR checkout-api pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5)",
+    "2026-12-02T14:09:02Z INFO  checkout-api GET /healthz 200"
+  ],
+  "metrics": {"db_cpu_percent": 21, "db_lock_waits": 0, "pool_wait_p99_ms": 4800, "pool_active": 5, "pool_max": 5, "origin_5xx_percent": 18.4},
+  "after_fix": {"origin_5xx_percent": 0.2, "pool_wait_p99_ms": 12, "pool_active": 17, "pool_max": 50}
+}
