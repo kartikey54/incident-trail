@@ -23,7 +23,7 @@ And when the auditor asks *"why did the agent roll back production?"*, the only 
 IncidentTrail fixes both problems with one shared Meko datapack:
 
 1. **Three agents, one memory.** A triage agent, a remediation agent and a postmortem agent hand work to each other through Meko, not through code.
-2. **Every decision is traced.** Each step is a Meko conversation turn with its input, output, reasoning, plan, the exact context it used (with the cited text), the evidence hashes and tokens. Each turn also carries the hash of the turn before it, so the log is tamper-evident.
+2. **Every decision is traced.** Each step is a Meko conversation turn with its input, output, reasoning, plan, the exact context it used (with the cited text), the evidence hashes and tokens. Each turn also carries a hash over its content, its citations and evidence, and the previous turn's hash, so edits inside the log are detectable (the chain lives in Meko, so it does not stop someone who can rewrite the whole datapack).
 3. **Humans approve what matters.** Production changes need an on-call approval. Lessons need a human review before they become team knowledge.
 4. **The team learns.** Approved lessons are promoted to collective memory. The next similar incident finds them on the first search.
 5. **Anyone can audit it.** A separate process rebuilds the whole decision log from the Meko datapack alone, re-hashes every piece of evidence, checks the hash chain, and explains any decision in plain English.

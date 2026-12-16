@@ -59,10 +59,10 @@ def verify_chain(turns: list[dict]) -> tuple[int, int]:
     prev = ""
     for t in turns:
         md = t.get("metadata") or {}
-        if "turn_hash" not in md:
-            continue
         total += 1
-        expect = turn_hash(md.get("prev_hash", ""), t.get("input", ""), t.get("output", ""), t.get("reasoning") or "")
+        if "turn_hash" not in md:
+            continue  # counted, never ok: a turn without its hash fails the check
+        expect = turn_hash(md.get("prev_hash", ""), t.get("input", ""), t.get("output", ""), t.get("reasoning") or "", md)
         if expect == md["turn_hash"] and (md.get("prev_hash", "") == prev or not prev):
             ok += 1
         prev = md["turn_hash"]

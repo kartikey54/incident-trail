@@ -208,7 +208,7 @@ class Agent:
                 "baseline_tokens": self._baseline,
                 "cited": [{"id": c, "text": self.seen.get(c, "")[:280]} for c in cites], **(extra or {})}
         meta["prev_hash"] = r.chain
-        meta["turn_hash"] = r.chain = turn_hash(r.chain, input, output, reasoning)
+        meta["turn_hash"] = r.chain = turn_hash(r.chain, input, output, reasoning, meta)
         self._think_tokens = self._baseline = 0
         rep = self.meko.call("conversation_add_message", input=input, output=output, reasoning=reasoning,
                              plan=json.dumps(plan), metadata=json.dumps(meta), **self._args())
@@ -221,8 +221,13 @@ class Agent:
         return rep["message_id"]
 
 
-def turn_hash(prev: str, input: str, output: str, reasoning: str) -> str:
-    return hashlib.sha256("\x1f".join([prev, input, output, reasoning]).encode()).hexdigest()
+HASHED_META = ("incident", "agent", "step", "seq", "cites", "evidence", "approved", "approver", "reviewer", "promoted")
+
+
+def turn_hash(prev: str, input: str, output: str, reasoning: str, meta: dict | None = None) -> str:
+    """Hash of a turn's content, the decision-relevant metadata and the previous turn's hash."""
+    core = json.dumps({k: (meta or {}).get(k) for k in HASHED_META}, sort_keys=True)
+    return hashlib.sha256("\x1f".join([prev, input, output, reasoning, core]).encode()).hexdigest()
 
 
 def _ctx_line(ctx: list[dict]) -> str:
@@ -545,13 +550,14 @@ def review_learnings(ws: Workspace, incident_id: str, approve: bool, reviewer: s
     prev = next(((t.get("metadata") or {}).get("turn_hash", "") for t in reversed(trail)), "")
     inp, out = f"review {len(ids)} proposed learnings from {incident_id}", f"approved and promoted {len(promoted)} to collective memory"
     why = "Reviewed against the postmortem and its evidence. Approved lessons are shared with every agent."
+    meta = {"incident": incident_id, "agent": "human", "step": "approve_learnings",
+            "seq": seq, "reviewer": reviewer, "promoted": promoted,
+            "cites": [f"learning:{i}" for i in promoted],
+            "cited": [{"id": f"learning:{h['id']}", "text": h["memory"][:280]} for h in hits], "prev_hash": prev}
+    meta["turn_hash"] = turn_hash(prev, inp, out, why, meta)
     msg = meko.call("conversation_add_message", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
                     input=inp, output=out, reasoning=why, plan=json.dumps(["share with every agent"]),
-                    metadata=json.dumps({"incident": incident_id, "agent": "human", "step": "approve_learnings",
-                                         "seq": seq, "reviewer": reviewer, "promoted": promoted,
-                                         "cites": [f"learning:{i}" for i in promoted],
-                                         "cited": [{"id": f"learning:{h['id']}", "text": h["memory"][:280]} for h in hits],
-                                         "prev_hash": prev, "turn_hash": turn_hash(prev, inp, out, why)}))
+                    metadata=json.dumps(meta))
     ws.ledger.add_decision({"incident_id": incident_id, "seq": seq, "agent": "human", "step": "approve_learnings",
                             "summary": f"{out} (reviewer: {reviewer})", "meko_conversation_id": conv,
                             "meko_message_id": msg["message_id"], "cites": json.dumps(promoted), "evidence": "[]",
