@@ -6,7 +6,7 @@
 
 Built for ContextCon "Remember Everything". Themes: **Show Your Work** (auditability), with **Never Solve It Twice** as the payoff.
 
-Demo video: see the [latest release](https://github.com/kartikey54/incident-trail/releases/latest) · Live audit report: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/)
+Demo video (2:33): [youtu.be/vg19_G3QG1E](https://youtu.be/vg19_G3QG1E) (also attached to the [v1.0 release](https://github.com/kartikey54/incident-trail/releases/tag/v1.0)) · Live audit report: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf)
 
 ---
 
