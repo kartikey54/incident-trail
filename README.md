@@ -43,6 +43,12 @@ IncidentTrail fixes both problems with one shared Meko datapack:
 
 Numbers come from `python -m incident_trail report` after `demo`. Read [the honest notes](#honest-notes) before quoting them.
 
+## Screenshots
+
+| Meko conversation view: one trace per agent | Meko collective memory: approved lessons |
+|---|---|
+| ![Decision trace in Meko](docs/screenshots/meko-conv.png) | ![Promoted lessons](docs/screenshots/meko-memories-promoted.png) |
+
 ## Architecture
 
 ```mermaid
