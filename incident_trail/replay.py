@@ -62,7 +62,8 @@ def verify_chain(turns: list[dict]) -> tuple[int, int]:
         total += 1
         if "turn_hash" not in md:
             continue  # counted, never ok: a turn without its hash fails the check
-        expect = turn_hash(md.get("prev_hash", ""), t.get("input", ""), t.get("output", ""), t.get("reasoning") or "", md)
+        expect = turn_hash(md.get("prev_hash", ""), t.get("input", ""), t.get("output", ""), t.get("reasoning") or "", md,
+                           t.get("plan") or [])
         if expect == md["turn_hash"] and (md.get("prev_hash", "") == prev or not prev):
             ok += 1
         prev = md["turn_hash"]
@@ -96,12 +97,15 @@ def write_html(turns: list[dict], checks: dict[str, bool], incident_id: str, pat
         md = t.get("metadata") or {}
         ev = "".join(f"<span class='h {'ok' if checks.get(h) else 'bad'}'>{h[:10]}</span>" for h in md.get("evidence") or [])
         cites = "".join(f"<span class='c'>{html.escape(c.split(':')[0])}:{html.escape(c.split(':')[1][:8])}</span>" for c in (md.get("cites") or [])[:6])
+        checks_html = "".join(
+            f"<div class='lc {'yes' if c.get('match') else 'no'}'>{'ACCEPTED' if c.get('match') else 'REJECTED'} "
+            f"{html.escape(c['lesson'][:20])}: {html.escape(c.get('reason', ''))}</div>" for c in md.get("lesson_checks") or [])
         expl = ""
         if isinstance(md.get("seq"), int):
             expl = f"<details><summary>explain this decision</summary><pre>{html.escape(explain(turns, md['seq'], checks))}</pre></details>"
         rows.append(f"""<li class='{html.escape(t['agent'])}'><div class='meta'><b>#{md.get('seq', '-')}</b> {html.escape(t['agent'])}
           <i>{html.escape(md.get('step', ''))}</i><time>{html.escape((t.get('created_at') or '')[:19])}</time></div>
-          <div class='out'>{html.escape(t['output'])}</div><div class='why'>{html.escape(t.get('reasoning') or '')}</div>
+          <div class='out'>{html.escape(t['output'])}</div><div class='why'>{html.escape(t.get('reasoning') or '')}</div>{checks_html}
           <div class='refs'>{cites}{ev}</div>{expl}<div class='id'>meko message {html.escape(t.get('message_id', ''))}</div></li>""")
     ok = sum(checks.values())
     doc = f"""<!doctype html><meta charset=utf-8><title>{incident_id} decision log</title>
@@ -111,7 +115,7 @@ li{{margin:0 0 14px 0;padding:10px 16px;position:relative}} li:before{{content:'
 li.triage-agent:before{{background:#2dd4bf}} li.remediation-agent:before{{background:#fbbf24}} li.postmortem-agent:before{{background:#c084fc}} li.oncall-human:before{{background:#4ade80}}
 .meta{{color:#9aa4b2;font-size:13px}} .meta i{{color:#e6e6e6;font-style:normal;margin-left:6px}} time{{float:right}}
 .out{{margin:4px 0;font-weight:500}} .why{{color:#b8c0cc;font-size:14px}} .refs span{{display:inline-block;font:12px ui-monospace,monospace;margin:6px 6px 0 0;padding:1px 6px;border-radius:4px;background:#1b2130}}
-details{{margin-top:8px}} summary{{cursor:pointer;color:#7dd3fc;font-size:13px}} pre{{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6}} .h.ok{{color:#4ade80}} .h.bad{{color:#f87171}} .id{{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px}}</style>
+details{{margin-top:8px}} summary{{cursor:pointer;color:#7dd3fc;font-size:13px}} pre{{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6}} .h.ok{{color:#4ade80}} .h.bad{{color:#f87171}} .id{{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px}} .lc{{font-size:13.5px;margin-top:6px;padding:4px 8px;border-radius:4px}} .lc.yes{{background:#12301f;color:#86efac}} .lc.no{{background:#3a1717;color:#fca5a5}}</style>
 <h1>{incident_id}: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. {len(turns)} decisions.
 Evidence re-hashed: {ok}/{len(checks)} verified. Decision hash chain: {verify_chain(turns)[0]}/{verify_chain(turns)[1]} intact.</p><ol>{''.join(rows)}</ol>"""
     with open(path, "w") as fh:
@@ -146,7 +150,8 @@ def ask(ws: Workspace, question: str) -> list[dict]:
 
 STEP_WORDS = {
     "observe": "saved the raw evidence", "recall": "looked up what the team already knows",
-    "rule_out": "checked the other alerts against their runbooks", "diagnose": "named the most likely cause",
+    "rule_out": "checked the other alerts against their runbooks",
+    "match_lessons": "checked each approved team lesson against the evidence", "diagnose": "named the most likely cause",
     "plan": "chose a fix", "approval": "asked a human to approve the change", "execute": "applied the fix",
     "verify": "checked that the fix worked", "write": "wrote the postmortem",
     "propose_learnings": "proposed lessons for the team", "confirm_learning": "matched this incident to an approved lesson",
@@ -168,7 +173,7 @@ def explain(turns: list[dict], seq: int, checks: dict[str, bool]) -> str:
         f"{'a human (on-call)' if agent == 'human' else f'the {agent} agent'} {STEP_WORDS.get(md.get('step'), md.get('step'))}.",
         "",
         f"  It was given:   {t['input'][:220]}",
-        f"  It decided:     {t['output'][:300]}",
+        f"  It decided:     {t['output'][:160 if md.get('lesson_checks') else 300]}",
         f"  Because:        {(t.get('reasoning') or '-')[:400]}",
     ]
     cited = md.get("cited") or [{"id": c, "text": ""} for c in md.get("cites", [])]
@@ -179,6 +184,8 @@ def explain(turns: list[dict], seq: int, checks: dict[str, bool]) -> str:
             label = {"kb": "runbook", "learning": "approved team lesson", "memory": "shared memory",
                      "msg": "earlier agent step"}.get(kind, kind)
             lines.append(f"    - {label} ({c['id'][:20]}): {c['text'][:160].replace(chr(10), ' ')}")
+    for c in md.get("lesson_checks") or []:
+        lines.append(f"  Lesson check:   {c['lesson'][:20]} {'ACCEPTED' if c.get('match') else 'REJECTED'}: {c.get('reason', '')[:420]}")
     files = {v: k for k, v in (md.get("evidence_files") or {}).items()}
     for h in md.get("evidence") or []:
         lines.append(f"  Evidence:       {files.get(h, 'artifact')} sha256 {h[:16]}... "
@@ -189,7 +196,16 @@ def explain(turns: list[dict], seq: int, checks: dict[str, bool]) -> str:
         lines.append(f"  Human sign-off: {approval['output']}")
     if md.get("step") == "approve_learnings":
         lines.append(f"  Reviewer:       {md.get('reviewer')}")
-    lines.append(f"  Cost:           {md.get('tokens_sent', 0)} context tokens, reasoner {md.get('reasoner', 'human')}")
+        if md.get("rejected"):
+            lines.append(f"  Rejected:       {len(md['rejected'])} lessons, kept out of team knowledge")
+    if md.get("model_tokens_in"):
+        how = "measured by the model API" if md.get("tokens_measured") else "estimated, prompt size / 4"
+        lines.append(f"  Cost:           {md['model_tokens_in']} model input tokens, {md.get('model_tokens_out', 0)} output "
+                     f"({how}); model {md.get('model', md.get('reasoner'))}")
+    else:
+        lines.append(f"  Cost:           no model call; reasoner {md.get('reasoner', 'human')}")
+    if md.get("fallback"):
+        lines.append(f"  Fallback:       {md['fallback']}")
     lines.append(f"  Integrity:      turn hash {str(md.get('turn_hash', ''))[:16]}... chained to the previous decision")
     lines.append(f"  Meko record:    conversation {t['conversation_id']}, message {t.get('message_id')}")
     return "\n".join(lines)

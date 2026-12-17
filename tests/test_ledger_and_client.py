@@ -10,17 +10,24 @@ from incident_trail.meko import Meko, MekoError
 
 
 class LedgerTest(unittest.TestCase):
-    def test_sqlite_roundtrip(self):
+    def test_sqlite_roundtrip_and_audit_join(self):
         with tempfile.TemporaryDirectory() as d:
-            led = Ledger(url="", home=Path(d))
-            led.add_decision({"incident_id": "INC-1", "seq": 1, "agent": "triage", "step": "observe", "summary": "s",
-                              "meko_conversation_id": "c", "meko_message_id": "m", "cites": "[]", "evidence": "[]",
-                              "tokens_sent": 10})
+            led = Ledger(url="", home=Path(d), arm="t")
+            for seq, step in ((1, "plan"), (2, "approval")):
+                led.add_decision({"incident_id": "INC-1", "seq": seq, "agent": "remediation", "step": step, "summary": step,
+                                  "meko_conversation_id": "c", "meko_message_id": f"m{seq}", "cites": "[]",
+                                  "evidence": "[]", "tokens_sent": 10, "model_tokens_in": 100})
             led.add_incident({"incident_id": "INC-1", "service": "svc", "title": "t", "datapack_id": "dp",
-                              "reasoner": "rules", "known_pattern": None, "agent_steps": 1, "context_tokens": 10,
-                              "baseline_tokens": 100, "minutes_to_mitigate": 5, "approved_by": "me", "status": "mitigated"})
+                              "reasoner": "rules", "model": "rule engine", "known_pattern": None, "lessons_rejected": 0,
+                              "agent_steps": 2, "model_calls": 1, "model_tokens_in": 100, "model_tokens_out": 10,
+                              "tokens_measured": 0, "fallbacks": 0, "minutes_to_mitigate": 5, "approved_by": "me",
+                              "status": "mitigated"})
             self.assertTrue(led.has_incident("INC-1"))
             self.assertEqual(led.report()[0][0], "INC-1")
+            row = led.audit()[0]
+            self.assertEqual((row[0], row[7], row[8]), ("INC-1", "m1", "m2"))  # plan and approval message ids
+            other = Ledger(url="", home=Path(d), arm="other")
+            self.assertFalse(other.has_incident("INC-1"))  # arms do not mix
             led.reset()
             self.assertFalse(led.has_incident("INC-1"))
 

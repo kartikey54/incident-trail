@@ -1,0 +1,125 @@
+{
+ "reasoner": "rules",
+ "model": "rule engine",
+ "incidents": [
+  "INC-101",
+  "INC-102",
+  "INC-103",
+  "INC-104"
+ ],
+ "arms": {
+  "memory": [
+   {
+    "incident": "INC-101",
+    "service": "checkout-api",
+    "steps": 12,
+    "sim_minutes": 32,
+    "tokens_in": 2871,
+    "tokens_out": 537,
+    "reused_lesson": null,
+    "lessons_rejected": 0,
+    "tokens_measured": false,
+    "fallbacks": 0
+   },
+   {
+    "incident": "INC-102",
+    "service": "payments-api",
+    "steps": 12,
+    "sim_minutes": 13,
+    "tokens_in": 2506,
+    "tokens_out": 476,
+    "reused_lesson": "learning:37375259-8ef9-44e2-8dae-9c167ce605c3",
+    "lessons_rejected": 0,
+    "tokens_measured": false,
+    "fallbacks": 0
+   },
+   {
+    "incident": "INC-103",
+    "service": "orders-api",
+    "steps": 13,
+    "sim_minutes": 33,
+    "tokens_in": 4816,
+    "tokens_out": 654,
+    "reused_lesson": null,
+    "lessons_rejected": 1,
+    "tokens_measured": false,
+    "fallbacks": 0
+   },
+   {
+    "incident": "INC-104",
+    "service": "inventory-api",
+    "steps": 12,
+    "sim_minutes": 13,
+    "tokens_in": 2791,
+    "tokens_out": 487,
+    "reused_lesson": "learning:37375259-8ef9-44e2-8dae-9c167ce605c3",
+    "lessons_rejected": 1,
+    "tokens_measured": false,
+    "fallbacks": 0
+   }
+  ],
+  "control": [
+   {
+    "incident": "INC-101",
+    "service": "checkout-api",
+    "steps": 12,
+    "sim_minutes": 32,
+    "tokens_in": 2871,
+    "tokens_out": 537,
+    "reused_lesson": null,
+    "lessons_rejected": 0,
+    "tokens_measured": false,
+    "fallbacks": 0
+   },
+   {
+    "incident": "INC-102",
+    "service": "payments-api",
+    "steps": 12,
+    "sim_minutes": 32,
+    "tokens_in": 3427,
+    "tokens_out": 543,
+    "reused_lesson": null,
+    "lessons_rejected": 0,
+    "tokens_measured": false,
+    "fallbacks": 0
+   },
+   {
+    "incident": "INC-103",
+    "service": "orders-api",
+    "steps": 12,
+    "sim_minutes": 32,
+    "tokens_in": 4577,
+    "tokens_out": 605,
+    "reused_lesson": null,
+    "lessons_rejected": 0,
+    "tokens_measured": false,
+    "fallbacks": 0
+   },
+   {
+    "incident": "INC-104",
+    "service": "inventory-api",
+    "steps": 12,
+    "sim_minutes": 32,
+    "tokens_in": 4511,
+    "tokens_out": 522,
+    "reused_lesson": null,
+    "lessons_rejected": 0,
+    "tokens_measured": false,
+    "fallbacks": 0
+   }
+  ]
+ },
+ "ledger": "yugabytedb (PostgreSQL 15.12-YB-2026.1.3.3-b0)",
+ "totals": {
+  "memory": [
+   49,
+   91,
+   12984
+  ],
+  "control": [
+   48,
+   128,
+   15386
+  ]
+ }
+}

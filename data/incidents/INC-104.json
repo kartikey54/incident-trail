@@ -1,0 +1,22 @@
+{
+  "id": "INC-104",
+  "title": "inventory-api 500s",
+  "service": "inventory-api",
+  "opened_at": "2026-12-23T16:20:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "inventory-api", "value": "7.9%", "threshold": "2%", "fired_at": "2026-12-23T16:18:30Z", "severity": "page"},
+    {"name": "node_disk_used_percent", "node": "log-shipper-1", "value": "87%", "threshold": "85%", "fired_at": "2026-12-23T16:02:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "inventory-api", "version": "v1.9.0", "previous": "v1.8.3", "at": "2026-12-23T16:07:00Z", "by": "ci",
+     "config_diff": {"SQLALCHEMY_POOL_SIZE": ["20", "2"], "SQLALCHEMY_MAX_OVERFLOW": ["10", "0"]}}
+  ],
+  "logs": [
+    "2026-12-23T16:17:41Z ERROR inventory-api sqlalchemy.exc.TimeoutError: QueuePool limit of size 2 overflow 0 reached, connection timed out, timeout 30.00",
+    "2026-12-23T16:17:41Z ERROR inventory-api GET /v1/stock/sku-88213 500",
+    "2026-12-23T16:17:44Z ERROR inventory-api sqlalchemy.exc.TimeoutError: QueuePool limit of size 2 overflow 0 reached, connection timed out, timeout 30.00",
+    "2026-12-23T16:17:50Z INFO  inventory-api GET /healthz 200"
+  ],
+  "metrics": {"db_cpu_percent": 18, "db_lock_waits": 0, "pool_wait_p99_ms": 30000, "pool_active": 2, "pool_max": 2, "origin_5xx_percent": 7.9},
+  "after_fix": {"origin_5xx_percent": 0.1, "pool_wait_p99_ms": 8, "pool_active": 6, "pool_max": 20}
+}

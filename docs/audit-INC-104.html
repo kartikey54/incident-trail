@@ -1,0 +1,185 @@
+<!doctype html><meta charset=utf-8><title>INC-104 decision log</title>
+<style>body{font:15px/1.45 ui-sans-serif,system-ui;background:#0e1116;color:#e6e6e6;max-width:980px;margin:40px auto;padding:0 20px}
+h1{font-weight:600;letter-spacing:-.01em} .sub{color:#9aa4b2} ol{list-style:none;padding:0;border-left:2px solid #2a313c}
+li{margin:0 0 14px 0;padding:10px 16px;position:relative} li:before{content:'';position:absolute;left:-7px;top:16px;width:12px;height:12px;border-radius:50%;background:#5b6573}
+li.triage-agent:before{background:#2dd4bf} li.remediation-agent:before{background:#fbbf24} li.postmortem-agent:before{background:#c084fc} li.oncall-human:before{background:#4ade80}
+.meta{color:#9aa4b2;font-size:13px} .meta i{color:#e6e6e6;font-style:normal;margin-left:6px} time{float:right}
+.out{margin:4px 0;font-weight:500} .why{color:#b8c0cc;font-size:14px} .refs span{display:inline-block;font:12px ui-monospace,monospace;margin:6px 6px 0 0;padding:1px 6px;border-radius:4px;background:#1b2130}
+details{margin-top:8px} summary{cursor:pointer;color:#7dd3fc;font-size:13px} pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6} .h.ok{color:#4ade80} .h.bad{color:#f87171} .id{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px} .lc{font-size:13.5px;margin-top:6px;padding:4px 8px;border-radius:4px} .lc.yes{background:#12301f;color:#86efac} .lc.no{background:#3a1717;color:#fca5a5}</style>
+<h1>INC-104: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. 12 decisions.
+Evidence re-hashed: 6/6 verified. Decision hash chain: 12/12 intact.</p><ol><li class='triage-agent'><div class='meta'><b>#1</b> triage-agent
+          <i>observe</i><time>2026-12-17T02:29:34</time></div>
+          <div class='out'>stored 4 evidence artifacts: alerts.json=b86eb96380, app.log=bb87e675d2, deploys.json=7a5788acc3, metrics.json=bfd7698f17</div><div class='why'>Keep the raw evidence before any model call, so every later decision can be checked against it.</div>
+          <div class='refs'><span class='h ok'>b86eb96380</span><span class='h ok'>bb87e675d2</span><span class='h ok'>7a5788acc3</span><span class='h ok'>bfd7698f17</span></div><details><summary>explain this decision</summary><pre>Decision #1 of INC-104: the triage agent saved the raw evidence.
+
+  It was given:   page: inventory-api 500s
+  It decided:     stored 4 evidence artifacts: alerts.json=b86eb96380, app.log=bb87e675d2, deploys.json=7a5788acc3, metrics.json=bfd7698f17
+  Because:        Keep the raw evidence before any model call, so every later decision can be checked against it.
+  Evidence:       alerts.json sha256 b86eb96380b8b9ca... matches the stored copy
+  Evidence:       app.log sha256 bb87e675d277b045... matches the stored copy
+  Evidence:       deploys.json sha256 7a5788acc3301582... matches the stored copy
+  Evidence:       metrics.json sha256 bfd7698f17c8781a... matches the stored copy
+  Next it planned: store evidence; search runbooks and approved lessons; check lessons against evidence; diagnose
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 51a123d33613a35c... chained to the previous decision
+  Meko record:    conversation 767cc149061167e5a059f7f37bc909e5, message 241d32263e55dc99cb51912ef613aeb5</pre></details><div class='id'>meko message 241d32263e55dc99cb51912ef613aeb5</div></li><li class='triage-agent'><div class='meta'><b>#2</b> triage-agent
+          <i>recall</i><time>2026-12-17T02:29:35</time></div>
+          <div class='out'>context_search returned 5 runbook, 2 learning, 7 memory, 3 conversation</div><div class='why'>Look for a runbook or an approved lesson before investigating from scratch.</div>
+          <div class='refs'><span class='c'>kb:31b0b1e7</span><span class='c'>learning:414e54b8</span><span class='c'>kb:8fb118fe</span><span class='c'>memory:e8b83ed7</span><span class='c'>memory:2a85201d</span><span class='c'>memory:9bebfef9</span></div><details><summary>explain this decision</summary><pre>Decision #2 of INC-104: the triage agent looked up what the team already knows.
+
+  It was given:   inventory-api http_5xx_rate 7.9%. Log: sqlalchemy.exc.TimeoutError: QueuePool limit of size 2 overflow 0 reached, connection timed out, timeout 30.00 | Pattern: database healthy (CPU under 50%, no lock waits), that deplo
+  It decided:     context_search returned 5 runbook, 2 learning, 7 memory, 3 conversation
+  Because:        Look for a runbook or an approved lesson before investigating from scratch.
+  It relied on:
+    - runbook (kb:31b0b1e7-9625-4d9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Verify  - 5xx rate under 0.5 percent for 10 minutes and pool wait p99 under
+    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
+    - runbook (kb:8fb118fe-7660-4d0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database itself look
+    - shared memory (memory:e8b83ed7-ad1c): (triage-agent) INC-103 hypothesis (90%): The nightly-reconcile batch job (pid 48121) has run a long UPDATE for about 21 minutes and holds row locks. Other sessi
+    - shared memory (memory:2a85201d-51ac): (triage-agent) INC-101 hypothesis (95%): The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causi
+    - shared memory (memory:9bebfef9-4a8c): (triage-agent) INC-102 hypothesis (96%): Deploy v3.2.0 cut spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool and causing conne
+  Next it planned: check each approved lesson against the evidence
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash fd2e232abcbe1672... chained to the previous decision
+  Meko record:    conversation 767cc149061167e5a059f7f37bc909e5, message 4916949e82b87c49c4aa9908fc45325e</pre></details><div class='id'>meko message 4916949e82b87c49c4aa9908fc45325e</div></li><li class='triage-agent'><div class='meta'><b>#3</b> triage-agent
+          <i>match_lessons</i><time>2026-12-17T02:29:36</time></div>
+          <div class='out'>lesson learning:414e54b8 matches this incident; learning:414e54b8 ACCEPTED: Every signal in the lesson&#x27;s signature is present: the DB is healthy (18% CPU, 0 lock waits), the deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2, the pool is saturated (active 2 = max 2), the logs show QueuePool timeouts, and the deploy came 13 minutes before the 5xx alert.; learning:1db2528c rejected: The incident contradicts this lesson&#x27;s pattern: DB CPU is low (18%) with no lock waits and no long-running query, and there was a recent deploy that cut the pool size. Only pool saturation and pool timeouts in logs agree.</div><div class='why'>A lesson is reused only when every part of its pattern is present. A near-miss is rejected and the reason is recorded.</div><div class='lc yes'>ACCEPTED learning:414e54b8-f5: Every signal in the lesson&#x27;s signature is present: the DB is healthy (18% CPU, 0 lock waits), the deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2, the pool is saturated (active 2 = max 2), the logs show QueuePool timeouts, and the deploy came 13 minutes before the 5xx alert.</div><div class='lc no'>REJECTED learning:1db2528c-0d: The incident contradicts this lesson&#x27;s pattern: DB CPU is low (18%) with no lock waits and no long-running query, and there was a recent deploy that cut the pool size. Only pool saturation and pool timeouts in logs agree.</div>
+          <div class='refs'><span class='c'>learning:414e54b8</span><span class='c'>learning:1db2528c</span></div><details><summary>explain this decision</summary><pre>Decision #3 of INC-104: the triage agent checked each approved team lesson against the evidence.
+
+  It was given:   2 approved lessons + detected signals: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+  It decided:     lesson learning:414e54b8 matches this incident; learning:414e54b8 ACCEPTED: Every signal in the lesson&#x27;s signature is present: the DB is healthy (18% CPU, 0 loc
+  Because:        A lesson is reused only when every part of its pattern is present. A near-miss is rejected and the reason is recorded.
+  It relied on:
+    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
+    - approved team lesson (learning:1db2528c-0d): When 5xx and pool timeouts appear with pool at max, DB CPU high with many lock waits, a single long-running active query from a batch app, and no recent relevan
+  Lesson check:   learning:414e54b8-f5 ACCEPTED: Every signal in the lesson&#x27;s signature is present: the DB is healthy (18% CPU, 0 lock waits), the deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2, the pool is saturated (active 2 = max 2), the logs show QueuePool timeouts, and the deploy came 13 minutes before the 5xx alert.
+  Lesson check:   learning:1db2528c-0d REJECTED: The incident contradicts this lesson&#x27;s pattern: DB CPU is low (18%) with no lock waits and no long-running query, and there was a recent deploy that cut the pool size. Only pool saturation and pool timeouts in logs agree.
+  Next it planned: diagnose with the matched lesson
+  Cost:           1590 model input tokens, 259 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 51e1ba4ee0062ae3... chained to the previous decision
+  Meko record:    conversation 767cc149061167e5a059f7f37bc909e5, message 9f8026696600aa2f8cca7c20c4a15bfd</pre></details><div class='id'>meko message 9f8026696600aa2f8cca7c20c4a15bfd</div></li><li class='triage-agent'><div class='meta'><b>#4</b> triage-agent
+          <i>diagnose</i><time>2026-12-17T02:29:38</time></div>
+          <div class='out'>Deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2 and MAX_OVERFLOW from 10 to 0, saturating the connection pool and causing timeouts and 5xx errors while the database remains healthy; rolling back to v1.8.3 or restoring the pool config should resolve it. (confidence 95%)</div><div class='why'>Signals: pool_size 20-&gt;2 in v1.9.0 deploy; pool_active 2 of max 2, wait p99 30000ms; QueuePool timeout errors in logs; db CPU 18%, no lock waits; 5xx began shortly after deploy</div>
+          <div class='refs'><span class='c'>learning:414e54b8</span><span class='c'>kb:8fb118fe</span><span class='c'>kb:31b0b1e7</span><span class='c'>memory:02e6549b</span><span class='h ok'>b86eb96380</span><span class='h ok'>bb87e675d2</span><span class='h ok'>7a5788acc3</span><span class='h ok'>bfd7698f17</span></div><details><summary>explain this decision</summary><pre>Decision #4 of INC-104: the triage agent named the most likely cause.
+
+  It was given:   evidence + detected signals + retrieved context
+  It decided:     Deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2 and MAX_OVERFLOW from 10 to 0, saturating the connection pool and causing timeouts and 5xx errors while the database remains healthy; rolling back to v1.8.3 or restoring the pool config should resolve it. (confidence 95%)
+  Because:        Signals: pool_size 20-&gt;2 in v1.9.0 deploy; pool_active 2 of max 2, wait p99 30000ms; QueuePool timeout errors in logs; db CPU 18%, no lock waits; 5xx began shortly after deploy
+  It relied on:
+    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
+    - runbook (kb:8fb118fe-7660-4d0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database itself look
+    - runbook (kb:31b0b1e7-9625-4d9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Verify  - 5xx rate under 0.5 percent for 10 minutes and pool wait p99 under
+    - shared memory (memory:02e6549b-d5db): INC-104 hypothesis (95%): Deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2 and MAX_OVERFLOW from 10 to 0, saturating the connection pool and causing time
+  Evidence:       artifact sha256 b86eb96380b8b9ca... matches the stored copy
+  Evidence:       artifact sha256 bb87e675d277b045... matches the stored copy
+  Evidence:       artifact sha256 7a5788acc3301582... matches the stored copy
+  Evidence:       artifact sha256 bfd7698f17c8781a... matches the stored copy
+  Next it planned: hand the hypothesis to remediation via shared memory
+  Cost:           1635 model input tokens, 269 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 6422e6e4039da034... chained to the previous decision
+  Meko record:    conversation 767cc149061167e5a059f7f37bc909e5, message e9b30bd8d980fa75c8c5813d2a2f2b24</pre></details><div class='id'>meko message e9b30bd8d980fa75c8c5813d2a2f2b24</div></li><li class='remediation-agent'><div class='meta'><b>#5</b> remediation-agent
+          <i>recall</i><time>2026-12-17T02:29:40</time></div>
+          <div class='out'>read triage hypothesis memory:02e6549b + 1 learning</div><div class='why'>Remediation starts from what triage wrote to shared memory, not from a copy passed in code.</div>
+          <div class='refs'><span class='c'>memory:02e6549b</span><span class='c'>learning:414e54b8</span></div><details><summary>explain this decision</summary><pre>Decision #5 of INC-104: the remediation agent looked up what the team already knows.
+
+  It was given:   memory_search incident=INC-104 kind=hypothesis
+  It decided:     read triage hypothesis memory:02e6549b + 1 learning
+  Because:        Remediation starts from what triage wrote to shared memory, not from a copy passed in code.
+  It relied on:
+    - shared memory (memory:02e6549b-d5db): INC-104 hypothesis (95%): Deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2 and MAX_OVERFLOW from 10 to 0, saturating the connection pool and causing time
+    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
+  Next it planned: plan options; ask on-call to approve; execute; verify
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash d0f344286e42bb9b... chained to the previous decision
+  Meko record:    conversation 6abb057a966bcb4fdced951091f1df7e, message f9aaece144768aa7fc382990a5b46e31</pre></details><div class='id'>meko message f9aaece144768aa7fc382990a5b46e31</div></li><li class='remediation-agent'><div class='meta'><b>#6</b> remediation-agent
+          <i>plan</i><time>2026-12-17T02:29:42</time></div>
+          <div class='out'>chosen: Roll back inventory-api from v1.9.0 to v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and MAX_OVERFLOW=10 (kubectl rollout undo deployment/inventory-api &amp;&amp; kubectl rollout status deployment/inventory-api)</div><div class='why'>* Roll back inventory-api from v1.9.0 to v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and MAX_OVERFLOW=10: The incident matches the approved learning&#x27;s signature (healthy DB, pool lowered by deploy, pool saturated, pool timeouts, recent deploy), and that learning prescribes rolling back to the previous version.</div>
+          <div class='refs'><span class='c'>memory:02e6549b</span><span class='c'>learning:414e54b8</span></div><details><summary>explain this decision</summary><pre>Decision #6 of INC-104: the remediation agent chose a fix.
+
+  It was given:   hypothesis + runbooks + approved lessons
+  It decided:     chosen: Roll back inventory-api from v1.9.0 to v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and MAX_OVERFLOW=10 (kubectl rollout undo deployment/inventory-api &amp;&amp; kubectl rollout status deployment/inventory-api)
+  Because:        * Roll back inventory-api from v1.9.0 to v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and MAX_OVERFLOW=10: The incident matches the approved learning&#x27;s signature (healthy DB, pool lowered by deploy, pool saturated, pool timeouts, recent deploy), and that learning prescribes rolling back to the previous version.
+  It relied on:
+    - shared memory (memory:02e6549b-d5db): INC-104 hypothesis (95%): Deploy v1.9.0 lowered SQLALCHEMY_POOL_SIZE from 20 to 2 and MAX_OVERFLOW from 10 to 0, saturating the connection pool and causing time
+    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
+  Next it planned: kubectl rollout undo deployment/inventory-api &amp;&amp; kubectl rollout status deployment/inventory-api
+  Human sign-off: APPROVED by on-call engineer (--yes)
+  Cost:           1257 model input tokens, 367 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 8d20b564a5c4ea5d... chained to the previous decision
+  Meko record:    conversation 6abb057a966bcb4fdced951091f1df7e, message daf2ae3cb307c20127cf05bc4df70a8e</pre></details><div class='id'>meko message daf2ae3cb307c20127cf05bc4df70a8e</div></li><li class='remediation-agent'><div class='meta'><b>#7</b> remediation-agent
+          <i>approval</i><time>2026-12-17T02:29:42</time></div>
+          <div class='out'>APPROVED by on-call engineer (--yes)</div><div class='why'>Change policy: production changes during an incident need on-call approval.</div>
+          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #7 of INC-104: the remediation agent asked a human to approve the change.
+
+  It was given:   request approval: kubectl rollout undo deployment/inventory-api &amp;&amp; kubectl rollout status deployment/inventory-api
+  It decided:     APPROVED by on-call engineer (--yes)
+  Because:        Change policy: production changes during an incident need on-call approval.
+  Next it planned: execute
+  Human sign-off: APPROVED by on-call engineer (--yes)
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash b3fe61a9f9075ddf... chained to the previous decision
+  Meko record:    conversation 6abb057a966bcb4fdced951091f1df7e, message b3c78b226cefeef5773ac2e0705702c4</pre></details><div class='id'>meko message b3c78b226cefeef5773ac2e0705702c4</div></li><li class='remediation-agent'><div class='meta'><b>#8</b> remediation-agent
+          <i>execute</i><time>2026-12-17T02:29:42</time></div>
+          <div class='out'>Roll back inventory-api from v1.9.0 to v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and MAX_OVERFLOW=10 (simulated)</div><div class='why'>Smallest reversible change that addresses the cause.</div>
+          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #8 of INC-104: the remediation agent applied the fix.
+
+  It was given:   kubectl rollout undo deployment/inventory-api &amp;&amp; kubectl rollout status deployment/inventory-api
+  It decided:     Roll back inventory-api from v1.9.0 to v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and MAX_OVERFLOW=10 (simulated)
+  Because:        Smallest reversible change that addresses the cause.
+  Next it planned: verify for 10 minutes
+  Human sign-off: APPROVED by on-call engineer (--yes)
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 27c3594ab3c648e3... chained to the previous decision
+  Meko record:    conversation 6abb057a966bcb4fdced951091f1df7e, message b6cf1b27eb0e2b9d9d0989bdefbbe622</pre></details><div class='id'>meko message b6cf1b27eb0e2b9d9d0989bdefbbe622</div></li><li class='remediation-agent'><div class='meta'><b>#9</b> remediation-agent
+          <i>verify</i><time>2026-12-17T02:29:42</time></div>
+          <div class='out'>5xx 0.1%, pool wait p99 8 ms -&gt; mitigated</div><div class='why'>Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.</div>
+          <div class='refs'><span class='h ok'>9055a12553</span></div><details><summary>explain this decision</summary><pre>Decision #9 of INC-104: the remediation agent checked that the fix worked.
+
+  It was given:   metrics after the fix
+  It decided:     5xx 0.1%, pool wait p99 8 ms -&gt; mitigated
+  Because:        Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.
+  Evidence:       metrics-after.json sha256 9055a12553edc636... matches the stored copy
+  Next it planned: hand off to postmortem
+  Human sign-off: APPROVED by on-call engineer (--yes)
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 3ffeee54dfdd9778... chained to the previous decision
+  Meko record:    conversation 6abb057a966bcb4fdced951091f1df7e, message e22b51f88bfeec793b2485488432d4a3</pre></details><div class='id'>meko message e22b51f88bfeec793b2485488432d4a3</div></li><li class='postmortem-agent'><div class='meta'><b>#10</b> postmortem-agent
+          <i>recall</i><time>2026-12-17T02:29:42</time></div>
+          <div class='out'>read 2 shared memories from remediation, triage</div><div class='why'>The postmortem is written from what the agents recorded, not from anyone&#x27;s recollection.</div>
+          <div class='refs'><span class='c'>memory:a94e910e</span><span class='c'>memory:02e6549b</span></div><details><summary>explain this decision</summary><pre>Decision #10 of INC-104: the postmortem agent looked up what the team already knows.
+
+  It was given:   memory_search incident=INC-104
+  It decided:     read 2 shared memories from remediation, triage
+  Because:        The postmortem is written from what the agents recorded, not from anyone&#x27;s recollection.
+  It relied on:
+    - shared memory (memory:a94e910e-ffda): 
+    - shared memory (memory:02e6549b-d5db): 
+  Next it planned: write postmortem; propose lessons for human review
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 1286b49ed42cc19e... chained to the previous decision
+  Meko record:    conversation 3a8222e27b83947cb18948b87a1f9b33, message 76ae5c4a6e7cff1a513bce1767e35fcb</pre></details><div class='id'>meko message 76ae5c4a6e7cff1a513bce1767e35fcb</div></li><li class='postmortem-agent'><div class='meta'><b>#11</b> postmortem-agent
+          <i>write</i><time>2026-12-17T02:29:46</time></div>
+          <div class='out'>postmortem artifact 21f24d39d9d3</div><div class='why'>Blameless postmortem with every claim linked to a Meko message or evidence hash.</div>
+          <div class='refs'><span class='h ok'>21f24d39d9</span></div><details><summary>explain this decision</summary><pre>Decision #11 of INC-104: the postmortem agent wrote the postmortem.
+
+  It was given:   shared memories + decision log
+  It decided:     postmortem artifact 21f24d39d9d3
+  Because:        Blameless postmortem with every claim linked to a Meko message or evidence hash.
+  Evidence:       artifact sha256 21f24d39d9d39099... matches the stored copy
+  Next it planned: propose lessons
+  Cost:           1118 model input tokens, 559 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash bf3adb0885494ecd... chained to the previous decision
+  Meko record:    conversation 3a8222e27b83947cb18948b87a1f9b33, message 522d8cde3c026f30abc1cd2089166307</pre></details><div class='id'>meko message 522d8cde3c026f30abc1cd2089166307</div></li><li class='postmortem-agent'><div class='meta'><b>#12</b> postmortem-agent
+          <i>confirm_learning</i><time>2026-12-17T02:29:46</time></div>
+          <div class='out'>INC-104 recorded as a confirmation of learning:414e54b8-f542-43a4-9a27-972010aa774f; no duplicate lesson proposed</div><div class='why'>An approved lesson already covers this incident. Adding evidence beats adding a near-duplicate.</div>
+          <div class='refs'><span class='c'>learning:414e54b8</span><span class='c'>memory:2332c41a</span></div><details><summary>explain this decision</summary><pre>Decision #12 of INC-104: the postmortem agent matched this incident to an approved lesson.
+
+  It was given:   known pattern learning:414e54b8-f542-43a4-9a27-972010aa774f
+  It decided:     INC-104 recorded as a confirmation of learning:414e54b8-f542-43a4-9a27-972010aa774f; no duplicate lesson proposed
+  Because:        An approved lesson already covers this incident. Adding evidence beats adding a near-duplicate.
+  It relied on:
+    - approved team lesson (learning:414e54b8-f5): 
+    - shared memory (memory:2332c41a-0c51): INC-104 confirms approved learning learning:414e54b8-f542-43a4-9a27-972010aa774f: same failure pattern on inventory-api, same fix worked.
+  Next it planned: done
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 7dc02864482c90f6... chained to the previous decision
+  Meko record:    conversation 3a8222e27b83947cb18948b87a1f9b33, message a24f8f152c1e9ada4330dc54de7dee70</pre></details><div class='id'>meko message a24f8f152c1e9ada4330dc54de7dee70</div></li></ol>

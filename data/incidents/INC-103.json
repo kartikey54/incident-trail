@@ -1,0 +1,26 @@
+{
+  "id": "INC-103",
+  "title": "orders-api 5xx and connection pool timeouts",
+  "service": "orders-api",
+  "opened_at": "2026-12-16T09:52:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "orders-api", "value": "9.2%", "threshold": "2%", "fired_at": "2026-12-16T09:50:40Z", "severity": "page"},
+    {"name": "db_cpu_high", "cluster": "orders-db", "value": "94%", "threshold": "80%", "fired_at": "2026-12-16T09:44:00Z", "severity": "warn"},
+    {"name": "kafka_consumer_lag", "group": "analytics-events", "value": "21400", "threshold": "10000", "fired_at": "2026-12-16T09:40:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "orders-api", "version": "v5.8.1", "previous": "v5.8.0", "at": "2026-12-16T06:10:00Z", "by": "ci",
+     "config_diff": {"LOG_LEVEL": ["info", "warn"]}}
+  ],
+  "logs": [
+    "2026-12-16T09:49:58Z ERROR orders-api pool: timeout acquiring connection from pool (waited 5000ms, active=30, max=30)",
+    "2026-12-16T09:49:59Z ERROR orders-api POST /v1/orders 503 upstream=db reason=pool_timeout",
+    "2026-12-16T09:50:02Z WARN  orders-api slow query 8412ms: SELECT ... FROM orders WHERE id = $1 FOR UPDATE",
+    "2026-12-16T09:50:05Z ERROR orders-api pool: timeout acquiring connection from pool (waited 5000ms, active=30, max=30)",
+    "2026-12-16T09:50:07Z WARN  orders-db process 51877 still waiting for ShareLock on transaction held by pid 48121"
+  ],
+  "metrics": {"db_cpu_percent": 94, "db_lock_waits": 37, "pool_wait_p99_ms": 5000, "pool_active": 30, "pool_max": 30, "origin_5xx_percent": 9.2,
+              "top_query": {"pid": 48121, "app": "nightly-reconcile", "runtime_s": 1260, "state": "active",
+                            "query": "UPDATE orders SET reconciled = true WHERE created_at < now() - interval '1 day'"}},
+  "after_fix": {"origin_5xx_percent": 0.3, "pool_wait_p99_ms": 21, "pool_active": 9, "pool_max": 30, "db_cpu_percent": 31}
+}
