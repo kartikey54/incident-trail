@@ -125,3 +125,32 @@ class EndToEndTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(os.environ.get("SKIP_MEKO") or meko_or_none() is None, "no Meko server reachable")
+class SharedAcrossTeamsTest(unittest.TestCase):
+    def test_a_team_in_the_same_meko_project_reuses_another_teams_lesson_and_one_outside_does_not(self):
+        agents.DATAPACK_NAME = "incident-trail-sharetest"
+        approve = lambda action: (True, "test")
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            a, b, c = (Workspace(home=Path(d), arm=x) for x in ("a", "b", "c"))
+            old = a.find_project("incident-trail-sharetest")
+            if old:
+                a.meko.call("project_delete", conversation_id=a.boot_conversation(), project_id=old["project_id"])
+            for ws in (a, b, c):
+                ws.reset(); ws.seed()
+            a.join_project("incident-trail-sharetest"); b.join_project("incident-trail-sharetest")
+            run_incident(a, "INC-101", RuleReasoner(), approve)
+            review_learnings(a, "INC-101", True, "test")
+            inside = run_incident(b, "INC-102", RuleReasoner(), approve)
+            outside = run_incident(c, "INC-102", RuleReasoner(), approve)
+            shared = [n for n, _ in b.shared_datapacks]
+            home = dict(inside.lesson_home)
+            proj = a.find_project("incident-trail-sharetest")
+            a.meko.call("project_delete", conversation_id=a.boot_conversation(), project_id=proj["project_id"])
+            for ws in (a, b, c):
+                ws.reset()
+        self.assertEqual(shared, ["a"])
+        self.assertIsNotNone(inside.known_pattern)
+        self.assertIn(inside.known_pattern, home)  # the reused lesson came from team a's datapack
+        self.assertIsNone(outside.known_pattern)

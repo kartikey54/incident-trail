@@ -31,6 +31,8 @@ jobs:
         run: python3 -m incident_trail doctor
       - name: demo (rule engine, eight incidents)
         run: python3 -m incident_trail demo
+      - name: shared memory across teams (two datapacks in one Meko project, one outside)
+        run: python3 -m incident_trail share --out shared-out
       - name: audit one incident from Meko alone
         run: |
           python3 -m incident_trail replay INC-106 --html audit-INC-106.html
@@ -41,3 +43,42 @@ jobs:
         with:
           name: audit-report
           path: audit-INC-106.html
+
+  yugabytedb-ledger:
+    # The same demo with the incident ledger on a real YugabyteDB (YSQL), not the SQLite fallback.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgresql://yugabyte:yugabyte@127.0.0.1:5433/yugabyte
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start YugabyteDB (single node, yugabyted)
+        run: |
+          docker run -d --name yugabyte -p 5433:5433 yugabytedb/yugabyte:latest bin/yugabyted start --background=false
+          pip install "psycopg[binary]"
+          for i in $(seq 1 90); do
+            if python3 -c "import psycopg; psycopg.connect('$DATABASE_URL').close()" 2>/dev/null; then echo "YSQL up"; break; fi
+            sleep 2
+          done
+          python3 -c "import psycopg; print(psycopg.connect('$DATABASE_URL').execute('select version()').fetchone()[0])"
+      - name: Install and start Meko
+        run: |
+          curl -fsSL https://mekodata.ai/install.sh | sh
+          MEKO="$(readlink -f "$HOME/.local/bin/meko")"
+          "$MEKO" start
+          for i in $(seq 1 90); do
+            if "$MEKO" status | grep -Eq "Context engine +ready"; then break; fi
+            sleep 2
+          done
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: doctor (must report the YugabyteDB ledger)
+        run: python3 -m incident_trail doctor | tee doctor.txt && grep -qi yugabyte doctor.txt
+      - name: demo with the ledger on YugabyteDB
+        run: python3 -m incident_trail demo
+      - name: audit-sql (approvals and plans joined to Meko message ids, in YSQL)
+        run: |
+          python3 -m incident_trail audit-sql
+          python3 -m incident_trail scores

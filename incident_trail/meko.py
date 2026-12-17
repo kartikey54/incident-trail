@@ -18,6 +18,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from typing import Any
@@ -106,7 +107,8 @@ class Meko:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 return (json.loads(resp.read()).get("data") or {}).get("history") or []
-        except (urllib.error.URLError, ValueError):
+        except (urllib.error.URLError, ValueError) as exc:  # say so: a missing track record must be visible
+            print(f"[meko] memory history for {memory_id[:8]} unavailable: {exc}", file=sys.stderr)
             return []
 
     def tools(self) -> list[str]:

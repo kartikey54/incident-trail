@@ -102,6 +102,49 @@ class Workspace:
     def boot_conversation(self) -> str:
         return "0" * 31 + "1"  # a fixed id for datapack-level calls that Meko wants one for
 
+    # -- sharing across teams: datapacks filed in the same Meko project read each other's approved lessons --
+    def find_project(self, name: str) -> dict | None:
+        rep = self.meko.call("project_list", conversation_id=self.boot_conversation())
+        return next((p for p in (rep.get("owned") or []) + (rep.get("shared") or [])
+                     if p.get("project_name", p.get("name")) == name), None)
+
+    def join_project(self, name: str, folder: str = "sre-teams") -> str:
+        """File this team's datapack in a Meko project. Every datapack in the project's folder shares its
+        approved lessons with the others (read through knowledgebase_search on the sibling datapack)."""
+        boot = self.boot_conversation()
+        proj = self.find_project(name)
+        if proj is None:
+            proj = self.meko.call("project_create", conversation_id=boot, project_name=name, folders=[folder],
+                                  description="IncidentTrail: SRE teams that share approved incident lessons")
+        pid = proj.get("project_id", proj.get("id"))
+        desc = self.meko.call("project_describe", conversation_id=boot, project_id=pid)
+        fid = next(f.get("folder_id", f.get("id")) for f in desc.get("folders", [])
+                   if f.get("folder_name", f.get("name")) == folder)
+        self.meko.call("project_add_datapack", conversation_id=boot, datapack_id=self.datapack_id, folder_id=fid)
+        self._shared = None
+        return pid
+
+    @property
+    def shared_datapacks(self) -> list[tuple[str, str]]:
+        """(name, id) of the other datapacks filed in the same Meko project as this one."""
+        if getattr(self, "_shared", None) is not None:
+            return self._shared
+        self._shared = []
+        boot = self.boot_conversation()
+        where = self.meko.call("datapack_describe", conversation_id=boot, datapack_id=self.datapack_id)
+        proj = where.get("project") or {}
+        pid = proj.get("project_id", proj.get("id")) if isinstance(proj, dict) else None
+        if not pid and isinstance(proj, str):
+            found = self.find_project(proj)
+            pid = found and found.get("project_id", found.get("id"))
+        if pid:
+            desc = self.meko.call("project_describe", conversation_id=boot, project_id=pid)
+            for d in desc.get("datapacks", []):
+                did = d.get("datapack_id")
+                if did and did != self.datapack_id:
+                    self._shared.append((d.get("datapack_name", did[:8]).replace(f"{DATAPACK_NAME}-", ""), did))
+        return self._shared
+
     def tool_schema(self, name: str) -> dict | None:
         if self._tools is None:
             self._tools = {t["name"]: t for t in self.meko._post("tools/list", {}).get("tools", [])}
@@ -223,6 +266,7 @@ class RunState:
     lesson_checks: list = field(default_factory=list)
     signals: list = field(default_factory=list)
     lesson_texts: dict = field(default_factory=dict)
+    lesson_home: dict = field(default_factory=dict)  # lesson id -> (team, datapack id) for lessons shared by another team
     cause_type: str | None = None
     status: str = "mitigated"
     started: float = field(default_factory=time.monotonic)
@@ -261,6 +305,16 @@ class Agent:
             out.append({"kind": "memory", "id": f"memory:{m['id']}", "text": f"({src}) {m['memory']}"})
         for c in ((res.get("conversation") or {}).get("hits") or [])[:3]:
             out.append({"kind": "conversation", "id": f"msg:{c['message_id']}", "text": c["content"][:400]})
+        have = {c["id"] for c in out}
+        for name, did in self.ws.shared_datapacks:  # other teams in the same Meko project
+            rep = self.meko.call("knowledgebase_search", query=query, limit=4, agent_id=self.agent_id,
+                                 datapack_id=did, conversation_id=self.conversation_id)
+            for kb in rep.get("results") or []:
+                item = _kb_item(kb)
+                if item["kind"] == "learning" and item["id"] not in have:
+                    have.add(item["id"])
+                    item.update(shared_from=name, home=did, text=f"(approved by {name}) {item['text']}")
+                    out.append(item)
         for i, c in enumerate(out, 1):
             c["ref"] = f"{c['kind'][0].upper()}{i}"
             self.seen[c["id"]] = c["text"]
@@ -274,10 +328,15 @@ class Agent:
             self.seen[c["id"]] = c["text"]
         return out
 
+    def _home_args(self, lesson_id: str) -> dict:
+        """A shared lesson's track record lives with the team that approved it, so every team's checks add up."""
+        home = self.run.lesson_home.get(lesson_id)
+        return dict(self._args(), datapack_id=home[1]) if home else self._args()
+
     def track_record(self, lesson_id: str) -> dict | None:
         """The living memory that records where an approved lesson held and where it did not."""
         hits = self.meko.call("memory_search", query=f"track record of {lesson_id}", limit=3,
-                              filters=json.dumps({"kind": "track_record", "lesson": lesson_id}), **self._args())
+                              filters=json.dumps({"kind": "track_record", "lesson": lesson_id}), **self._home_args(lesson_id))
         return next(iter(hits.get("results") or []), None)
 
     def memories(self, query: str, filters: dict, agent: str | None = None) -> tuple[list[dict], str | None]:
@@ -471,15 +530,18 @@ class Triage(Agent):
         for i, c in enumerate(ctx, 1):
             c["ref"] = f"{c['kind'][0].upper()}{i}"
         lessons = [c for c in ctx if c["kind"] == "learning"]
-        self.step("recall", input=f"{query} | {symptoms}", output=f"context_search returned {_ctx_line(ctx)}",
+        shared = sorted({c["shared_from"] for c in ctx if c.get("shared_from")})
+        self.step("recall", input=f"{query} | {symptoms}", output=f"context_search returned {_ctx_line(ctx)}"
+                  + (f" (lessons shared by {', '.join(shared)} through the Meko project)" if shared else ""),
                   reasoning="Look for a runbook or an approved lesson before investigating from scratch.",
                   plan=["check each approved lesson against the evidence"] if lessons else ["no approved lessons: investigate"],
                   cites=[c["id"] for c in ctx], tokens=sum(est_tokens(c["text"]) for c in ctx))
-        say("triage", f"context_search -> {_ctx_line(ctx)}")
+        say("triage", f"context_search -> {_ctx_line(ctx)}" + (f", shared by {', '.join(shared)}" if shared else ""))
 
         # 3. check every approved lesson against this incident's evidence (accept or reject, with a reason)
         matched = None
         if lessons:
+            r.lesson_home.update({c["id"]: (c["shared_from"], c["home"]) for c in lessons if c.get("home")})
             for c in lessons:  # each lesson travels with its track record, a memory Meko keeps the history of
                 tr = self.track_record(c["id"])
                 if tr:
@@ -735,18 +797,23 @@ class Postmortem(Agent):
             # the short "lacks ..." comes from the lesson's signature and this incident's signals, whoever reasoned
             sig = signature_of(r.lesson_texts.get(c["lesson"], "")) or []
             lacks = [x for x in sig if x not in (r.signals or [])]
-            entry = f"{inc['id']} ({inc['service']}) {verdict}" + (f", lacks {', '.join(lacks)}" if lacks and not c.get("match") else "")
+            home = r.lesson_home.get(c["lesson"])
+            entry = f"{inc['id']} ({inc['service']}{', ' + self.ws.arm if home else ''}) {verdict}" + (f", lacks {', '.join(lacks)}" if lacks and not c.get("match") else "")
             tr = self.track_record(c["lesson"])
             if tr:
                 text = tr["memory"].rstrip(".") + f". {entry}."
-                self.meko.call("memory_update", memory_id=tr["id"], text=text, **self._args())
+                self.meko.call("memory_update", memory_id=tr["id"], text=text, **self._home_args(c["lesson"]))
                 mid, how = tr["id"], "updated"
             else:
                 text = f"Track record of {c['lesson']}: {entry}."
-                mid, how = self.remember(text, "track_record", lesson=c["lesson"]), "started"
+                md = {"incident": inc["id"], "kind": "track_record", "agent": self.role, "lesson": c["lesson"]}
+                rep_ = self.meko.call("memory_add", text=text, metadata=json.dumps(md), **self._home_args(c["lesson"]))
+                mid, how = rep_["results"][0]["id"], "started"
+
             self.seen[f"memory:{mid}"] = text
             cites.append(f"memory:{mid}")
-            lines.append(f"{how} track record of {_short(c['lesson'])}: {verdict} on {inc['id']}")
+            lines.append(f"{how} track record of {_short(c['lesson'])}: {verdict} on {inc['id']}"
+                         + (f" (written to {home[0]}'s datapack, which owns the lesson)" if home else ""))
         self.step("track_record", input=f"{len(r.lesson_checks)} lesson checks from triage",
                   output="; ".join(lines),
                   reasoning="A lesson earns trust from where it held and where it did not. memory_update keeps one "

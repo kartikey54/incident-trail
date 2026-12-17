@@ -13,9 +13,9 @@ th{color:#9aa4b2;font-weight:500} .good{color:#86efac} .bad{color:#fca5a5}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px} .nums div{border:1px solid #2a313c;border-radius:10px;padding:14px 16px} .nums b{font-size:32px;display:block} .nums span{color:#9aa4b2;font-size:14px}
 </style>
 <h1>IncidentTrail</h1>
-<p class=lede>Can you explain why the agent rolled back production, in under two minutes? Three SRE agents share one Meko datapack. Every decision is traced with its evidence and human sign-off. Approved lessons become team knowledge, and each one is checked against the evidence, with its track record, before it is reused.</p>
+<p class=lede>Three AI SRE agents share memory in Meko. When an alert looks like an old one, they reuse the approved lesson only if the evidence fits, and write down why. Can you explain why the agent rolled back production, in under two minutes? Here you can. Every decision is traced with its evidence and human sign-off. Approved lessons become team knowledge, and each one is checked against the evidence, with its track record, before it is reused.</p>
 <img src="hero.png" alt="Same error, different cause: lesson accepted on the repeat, rejected on the look-alike">
-<h2>Demo video</h2>
+<h2 id=video>Demo video</h2>
 <video controls preload=metadata poster="hero.png" style="width:100%;border-radius:10px;margin:0 0 28px" src="https://github.com/kartikey54/incident-trail/releases/download/v3.0/incident-trail-demo-v3.mp4"></video>
 <h2>Eight incidents, 3 runs, Claude Sonnet 5.5</h2>
 <div class=nums><div><b class=good>12 / 12</b><span>repeats reused the right lesson</span></div><div><b class=bad>0</b><span>wrong lessons accepted on look-alikes</span></div><div><b class=good>-32%</b><span>model input tokens on repeats vs control</span></div></div>
@@ -30,6 +30,13 @@ th{color:#9aa4b2;font-weight:500} .good{color:#86efac} .bad{color:#fca5a5}
 <tr><td>INC-108 look-alike: connection leak</td><td class=>13,620 / 10,979 (+24%)</td><td class=bad>correctly not reused</td></tr>
 </table>
 <p class=note>Control = same agents, runbooks and model; lessons never promoted. Tokens are the API's own counts. Outcomes are scored in SQL against a ground-truth cause the agents never see. Synthetic data; execution simulated. Ledger on YugabyteDB.</p>
+<h2>Shared memory across teams</h2>
+<p>Each team has its own Meko datapack. Datapacks filed in one Meko project read each other's approved lessons, and write their verdicts back into the owning team's track record. Recorded with Claude:</p>
+<table><tr><th>Team</th><th>Incident</th><th>Outcome</th></tr>
+<tr><td>team-storefront, in the project</td><td>INC-102 repeat</td><td class=good>team-payments' lesson accepted and reused</td></tr>
+<tr><td>team-storefront, in the project</td><td>INC-106 look-alike</td><td class=bad>same lesson rejected in writing</td></tr>
+<tr><td>team-isolated, outside</td><td>INC-102 and INC-106</td><td>investigated from scratch</td></tr></table>
+<p class=note>team-payments' lesson history in Meko now reads: "v1 INC-102 (payments-api, team-storefront) held; v2 INC-106 (shipping-api, team-storefront) did not fit". Run it: <code>python3 -m incident_trail share</code>.</p>
 <h2>Audit reports, rebuilt from Meko by a separate process</h2>
 <a class=card href="audit-INC-106.html"><b>INC-106, shipping-api: pool cut by hand, no deploy</b><span>The pool lesson is checked and rejected in writing; its track record shows where it held before.</span></a>
 <a class=card href="audit-INC-102.html"><b>INC-102, payments-api: a repeat</b><span>The approved lesson is accepted; the plan rests on it and a human approves.</span></a>
@@ -41,4 +48,4 @@ th{color:#9aa4b2;font-weight:500} .good{color:#86efac} .bad{color:#fca5a5}
 <a class=card href="audit-INC-105.html"><b>INC-105, search-api: Go stack, raw Prometheus text</b><span>Claude reads the raw metrics; the lesson fits.</span></a>
 
 <h2>Code</h2>
-<a class=card href="https://github.com/kartikey54/incident-trail"><b>Source code, setup and CI</b><span>Python standard library + Meko; YugabyteDB or Postgres ledger. Doctor, demo, benchmark, 27 tests; CI installs Meko on a fresh Linux machine.</span></a>
+<a class=card href="https://github.com/kartikey54/incident-trail"><b>Source code, setup and CI</b><span>Python standard library + Meko; YugabyteDB or Postgres ledger. Doctor, demo, share, benchmark, 28 tests; CI installs Meko on a fresh Linux machine and runs a second job with the ledger on YugabyteDB.</span></a>

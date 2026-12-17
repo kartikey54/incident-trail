@@ -111,6 +111,12 @@ ORDER BY i.incident_id"""
 
 
 class Ledger:
+    def __del__(self) -> None:  # close the connection when the workspace goes away (no ResourceWarning)
+        try:
+            self.conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+
     def __init__(self, url: str | None = None, home: Path | None = None, arm: str = "main"):
         url = url if url is not None else os.environ.get("DATABASE_URL", "")
         self.arm = arm

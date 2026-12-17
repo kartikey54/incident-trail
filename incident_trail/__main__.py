@@ -15,6 +15,7 @@
   python3 -m incident_trail lesson 47c8               how one approved lesson held up: history, checks, citations
   python3 -m incident_trail scores                 were the lesson checks right? (SQL over the ledger)
   python3 -m incident_trail extract INC-103        run Meko's own memory extractor and list its lesson candidates
+  python3 -m incident_trail share                  two teams, two datapacks, one Meko project: team B reuses team A's lesson
   python3 -m incident_trail reset
 """
 
@@ -35,7 +36,7 @@ from .agents import SEQUENCE, SetupError, Workspace, extracted_candidates, paint
 from .ledger import AUDIT_SQL, Ledger
 from .meko import Meko, MekoError
 from .reasoner import make_reasoner
-from .replay import ask, explain, lesson_report, load_trail, print_trail, track_records, verify_evidence, write_html
+from .replay import ask, explain, history_lines, lesson_report, load_trail, print_trail, track_records, verify_evidence, write_html
 
 
 def make_approver(auto: bool, name: str):
@@ -123,7 +124,8 @@ def doctor(quiet: bool = False) -> None:
     finally:
         meko.call("datapack_delete", datapack_id=dp, conversation_id=boot)
     led = Ledger(home=Path(os.environ.get("INCIDENT_TRAIL_HOME", ".incident-trail")))
-    out(f"ledger: {led.kind} ({led.server})")
+    out(f"ledger: {led.kind} ({led.server})" + ("; SQLite fallback: set DATABASE_URL to use YugabyteDB, see README"
+                                                 if led.kind == "sqlite" else ""))
     out(f"all checks passed in {time.monotonic() - t0:.1f} s")
 
 
@@ -307,6 +309,81 @@ def print_benchmark(result: dict) -> None:
                 f"wall seconds measured; ledger {result.get('ledger')}", "dim"))
 
 
+SHARE_PROJECT = "IncidentTrail SRE"
+SHARE_TEAMS = (("team-payments", True, ["INC-101"]),       # learns the pool lesson, a human approves it
+               ("team-storefront", True, ["INC-102", "INC-106"]),  # same project: reads team-payments' lessons
+               ("team-isolated", False, ["INC-102", "INC-106"]))   # same incidents, datapack not in the project
+
+
+def _lesson_team(text: str, own: str) -> str:
+    return text.split(")", 1)[0].replace("(approved by ", "") if text.startswith("(approved by ") else own
+
+
+def share(reasoner, approver_name: str, out_dir: Path | None) -> dict:
+    """Shared memory across teams. Each team has its own Meko datapack and agents. Datapacks filed in one Meko
+    project read each other's approved lessons; a datapack outside it does not. Same incidents, same reasoner."""
+    probe = Workspace(arm="team-payments")
+    old = probe.find_project(SHARE_PROJECT)
+    if old:
+        probe.meko.call("project_delete", conversation_id=probe.boot_conversation(), project_id=old.get("project_id", old.get("id")))
+    result = {"reasoner": reasoner.name, "model": reasoner.model, "project": SHARE_PROJECT, "teams": {}}
+    spaces = []
+    for team, in_project, incidents in SHARE_TEAMS:
+        say("meko", paint(f"=== {team}: own datapack, {'filed in' if in_project else 'NOT in'} Meko project '{SHARE_PROJECT}' ===", "human"))
+        ws = Workspace(arm=team)
+        ws.reset(); ws.seed()
+        if in_project:
+            ws.join_project(SHARE_PROJECT)
+        say("meko", f"{team} reads approved lessons from: {', '.join(n for n, _ in ws.shared_datapacks) or 'its own datapack only'}")
+        rows = []
+        for inc in incidents:
+            print()
+            run = run_incident(ws, inc, reasoner, make_approver(True, approver_name))
+            if not run.known_pattern and team == "team-payments":
+                print(); review_learnings(ws, inc, True, approver_name + " (share demo auto-approve)")
+            checks = [{"lesson": c["lesson"], "accepted": bool(c.get("match")),
+                       "from": _lesson_team(run.lesson_texts.get(c["lesson"], ""), team)}
+                      for c in run.lesson_checks]
+            rows.append({"incident": inc, "kind": KINDS.get(inc, ""), "reused_lesson": run.known_pattern,
+                         "lesson_checks": checks, "steps": run.steps, "model_tokens_in": run.tokens,
+                         "cause_found": run.cause_type, "truth": (run.incident.get("truth") or {}).get("cause_type")})
+        result["teams"][team] = {"datapack_id": ws.datapack_id, "in_project": in_project,
+                                 "reads_from": [n for n, _ in ws.shared_datapacks], "incidents": rows}
+        spaces.append(ws)
+    # what team-payments learned from the other team's checks: its lesson's track record, from Meko memory history
+    owner = spaces[0]
+    conv = owner.boot_conversation()
+    hits = owner.meko.call("memory_search", query="track record", datapack_id=owner.datapack_id, conversation_id=conv,
+                           agent_id="postmortem-agent", filters=json.dumps({"kind": "track_record"}), limit=5).get("results") or []
+    result["owner_track_records"] = []
+    for h in hits:
+        hist = owner.meko.memory_history(h["id"], owner.datapack_id)
+        result["owner_track_records"].append({"memory_id": h["id"], "text": h["memory"],
+                                              "history": history_lines(hist)})
+        print()
+        say("auditor", f"team-payments' own datapack now holds what the other team found (Meko memory history of {h['id'][:8]}):")
+        for ln in history_lines(hist):
+            print(f"      {ln}")
+    pid = (probe.find_project(SHARE_PROJECT) or {})
+    pid = pid.get("project_id", pid.get("id"))
+    if pid:
+        st = probe.meko.call("project_stats", conversation_id=probe.boot_conversation(), project_id=pid)
+        result["project_stats"] = st
+    print()
+    say("auditor", "same incidents, two teams: one inside the Meko project, one outside")
+    print(f"  {'team':16} {'incident':9} {'reused lesson':16} {'steps':>5} {'tokens in':>9}  lesson checks")
+    for team, t in result["teams"].items():
+        for r in t["incidents"]:
+            ch = "; ".join(f"{c['lesson'].split(':')[-1][:8]} {'ACCEPTED' if c['accepted'] else 'rejected'}" for c in r["lesson_checks"]) or "-"
+            print(f"  {team:16} {r['incident']:9} {(r['reused_lesson'] or '-')[:16]:16} {r['steps']:>5} {r['model_tokens_in']:>9}  {ch}")
+    if out_dir:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = out_dir / f"share-{reasoner.name}.json"
+        path.write_text(json.dumps(result, indent=1, default=str) + "\n")
+        say("meko", f"wrote {path}")
+    return result
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="incident_trail", description="Multi-agent SRE copilot with a Meko decision trail")
     ap.add_argument("--model", choices=["rules", "claude"], default=os.environ.get("INCIDENT_TRAIL_REASONER", "rules"))
@@ -329,6 +406,8 @@ def main(argv: list[str] | None = None) -> None:
     b = sub.add_parser("benchmark"); b.add_argument("--approver", default="on-call engineer")
     b.add_argument("--runs", type=int, default=1, help="repeat the whole A/B this many times")
     b.add_argument("--out", default="docs", help="folder for benchmark-<reasoner>.json")
+    sh = sub.add_parser("share"); sh.add_argument("--approver", default="on-call engineer")
+    sh.add_argument("--out", default="docs", help="folder for share-<reasoner>.json")
     a = ap.parse_args(argv)
 
     try:
@@ -344,7 +423,7 @@ def _dispatch(a) -> None:
     if a.cmd == "doctor":
         doctor()
         return
-    if a.cmd in ("demo", "benchmark"):
+    if a.cmd in ("demo", "benchmark", "share"):
         doctor(quiet=True)
     ws = Workspace()
     if a.cmd == "reset":
@@ -398,6 +477,8 @@ def _dispatch(a) -> None:
             say("auditor", "why did triage NOT reuse the pool lesson on INC-106?")
             print(explain(turns, seq, verify_evidence(ws, turns), track_records(ws, turns)))
             print()
+    elif a.cmd == "share":
+        share(make_reasoner(a.model), a.approver, Path(a.out) if a.out else None)
     elif a.cmd == "benchmark":
         benchmark(make_reasoner(a.model), a.approver, Path(a.out) if a.out else None, a.runs)
     if ws.meko.calls:

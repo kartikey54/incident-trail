@@ -4,9 +4,15 @@
 
 [![ci](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml/badge.svg)](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml) [![Meko context](https://raw.githubusercontent.com/yugabyte/meko/main/assets/badges/meko-context.svg)](https://mekodata.ai)
 
-Built for ContextCon "Remember Everything". Themes: **Show Your Work** (auditability), with **Never Solve It Twice** as the payoff. Built on **Meko** for context and **YugabyteDB** for the incident ledger.
+**In 20 seconds:** three AI SRE agents (triage, remediation, postmortem) share memory in Meko. When an alert looks like an old one, they reuse the team's approved lesson only if the evidence fits, and write down why. Every decision is a Meko conversation turn that an auditor can replay and explain in one command. Teams share approved lessons through a Meko project, and the incident ledger runs on YugabyteDB.
 
-Demo video (3:26): [incident-trail-demo-v3.mp4 (v3.0 release)](https://github.com/kartikey54/incident-trail/releases/download/v3.0/incident-trail-demo-v3.mp4) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
+| **12 / 12** | **0** | **-32%** | **2 teams** |
+|---|---|---|---|
+| repeats reused the right lesson (4 repeats x 3 Claude runs) | wrong lessons accepted: every look-alike was rejected in writing | model input tokens on repeats vs a fair control (all eight: -11%; look-alikes cost +8 to +24%) | share lessons through one Meko project; the other team's checks flow back into the owner's lesson history |
+
+Scope: 8 synthetic incidents with a hidden ground-truth cause; remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
+
+Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/#video) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
 
 ![Same error, different cause: the lesson is accepted on the repeat and rejected on the look-alike](docs/hero.png)
 
@@ -103,6 +109,39 @@ Incident outcomes over all 3 runs: correct reuse: INC-102, INC-104, INC-105, INC
 The look-alikes are the point. On INC-106 a person lowered the pool by hand with `kubectl`, two days after the last deploy. The pool lesson comes back on the first search; triage checks it, sees no recent deploy and a hand-made config change, and rejects it in writing. The fix is to undo that hand change, not to roll back a deploy that had nothing to do with it.
 
 Raw results: [docs/benchmark-claude.json](docs/benchmark-claude.json) (every run, every incident). The rule engine gives the same lesson decisions on every run: [docs/benchmark-rules.json](docs/benchmark-rules.json). The samples on this page (explain, SQL, lesson, ask) come from one recorded Claude demo run: [docs/demo-claude.txt](docs/demo-claude.txt).
+
+## Shared memory across teams, through a Meko project
+
+One team's hard-won lesson should help the next team, and the next team's experience should flow back. `python3 -m incident_trail share` runs three teams, each with its own Meko datapack and its own agents:
+
+- **team-payments** has INC-101 (the first pool failure). A human approves its lessons and Meko promotes them.
+- **team-storefront** is filed in the same Meko project (`project_create`, `project_add_datapack`). Its triage finds the other datapacks through `datapack_describe` and `project_describe`, and searches their approved lessons with `knowledgebase_search` beside its own `context_search`.
+- **team-isolated** gets the same incidents, but its datapack is not in the project.
+
+Recorded with Claude Sonnet 5.5 ([docs/share-claude.json](docs/share-claude.json)):
+
+```
+[       meko] team-storefront reads approved lessons from: team-payments
+[     triage] context_search -> 4 runbook, 1 learning, shared by team-payments
+[     triage] lesson learning:8ae71401 ACCEPTED: All five signature signals are present: db_healthy (DB CPU 34%, 0 lock waits),
+              pool_lowered_by_deploy (maximumPoolSize 40->4 in v3.2.0), pool_saturated (active=4, max=4), ...
+[ postmortem] started track record of learning:8ae71401: held on INC-102 (written to team-payments's datapack, which owns the lesson)
+[     triage] lesson learning:8ae71401 rejected: Agreeing signals: db_healthy (pg_cpu 19%, locks_waiting 0), pool_saturated (active=4/max=4),
+              and pool_timeouts_in_logs. Differing signals: the pool reduction (DB_POOL_MAX 40->4) came from a manual kubectl change ...
+[ postmortem] updated track record of learning:8ae71401: did not fit on INC-106 (written to team-payments's datapack, which owns the lesson)
+
+[    auditor] team-payments' own datapack now holds what the other team found (Meko memory history of 5924db24):
+      v1 ADD 2026-12-17T23:40:11: INC-102 (payments-api, team-storefront) held
+      v2 UPDATE 2026-12-17T23:40:34: INC-106 (shipping-api, team-storefront) did not fit, lacks pool_lowered_by_deploy, recent_deploy
+```
+
+| Team | Incident | Approved lesson available | Outcome |
+|---|---|---|---|
+| team-storefront (in the project) | INC-102, a repeat | team-payments' pool lesson | **accepted**, cited in the plan, rollback approved |
+| team-storefront (in the project) | INC-106, a look-alike | the same lesson | **rejected in writing**; the fix is to revert the hand change |
+| team-isolated (outside) | INC-102 and INC-106 | none | investigated from scratch both times |
+
+Sharing goes both ways: the reusing team writes its verdicts into the **owning** team's track record (`memory_update` on a memory in team-payments' datapack), so team-payments sees in Meko's memory history where its lesson held on another team's service and where it did not. A test covers this (`SharedAcrossTeamsTest`), and CI runs `share` on every push. One recorded Claude run, so we report the behaviour, not a token saving: on this single repeat the shared lesson saved only 2% of input tokens (6,965 vs 7,142), and the look-alike check cost 19% more than investigating without it.
 
 ## Built on YugabyteDB, blended into Meko
 
@@ -260,18 +299,18 @@ flowchart LR
 | **Knowledge** | 8 runbooks uploaded with `knowledgebase_upload_file`; indexing is awaited and a timeout is an error. Runbook-only lookups (ruling out noisy alerts) use `knowledgebase_search`. |
 | **Memory** | Triage writes its hypothesis with `memory_add` (metadata: incident, kind, cause type, signals, matched lesson). Remediation and postmortem read it back with `memory_search` and metadata `filters`. No hand-off in code. |
 | **Learning** | The postmortem agent proposes lessons with a symptom signature. A human approves or rejects each one; `memory_promote` makes the approved ones collective memory. Every approved lesson gets a **track record**: one memory the postmortem agent keeps current with `memory_update` after each incident that checked it, so Meko's memory history shows where the lesson held and where it did not. Meko's own extractor can propose candidates too (above). |
-| **Sharing context to improve it** | Triage runs `context_search` twice (the page as written, and the symptoms as named signals). Each approved lesson that comes back is checked against the evidence, with its track record, and accepted or rejected with the reason traced. Claude Code reads the same datapack over MCP. |
+| **Sharing context to improve it** | Triage runs `context_search` twice (the page as written, and the symptoms as named signals). Each approved lesson that comes back is checked against the evidence, with its track record, and accepted or rejected with the reason traced. **Across teams:** datapacks filed in one Meko project (`project_create`, `project_add_datapack`, found again with `datapack_describe` and `project_describe`) read each other's approved lessons with `knowledgebase_search`, and write their verdicts back into the owning team's track record (`memory_update` in that datapack). Claude Code reads the same datapack over MCP. |
 | **Conversations + decision traces** | One conversation per agent per incident, plus one per human review. Each step is a `conversation_add_message` with `input`, `output`, `reasoning`, `plan` and metadata: citations with their text, signals (model and code detector), lesson checks, evidence hashes, model tokens, and a hash over all of it chained to the previous turn. |
 | **Artifacts** | Alerts, logs, deploys, config audit, raw Prometheus metrics, `pg_stat_activity` and the postmortem, stored with `artifact_put`; the auditor re-fetches each with `artifact_get` and re-hashes it. |
-| **Datapacks** | One datapack per team; the benchmark keeps two side by side and records `datapack_metrics` for each. |
+| **Datapacks + projects** | One datapack per team, filed in a Meko project so teams share approved lessons (`share`); `project_stats` reports what the project holds. The benchmark keeps two datapacks side by side and records `datapack_metrics` for each. |
 | **Postgres** | The ledger on YugabyteDB YSQL, blended both ways (above). |
 | **Metrics** | `report` and the benchmark add Meko's own `datapack_metrics` (searches, context size, Meko's token-savings estimate, relevance). If the Meko server offers `track_token_usage`, every model call reports its measured tokens through it. |
 
-A full demo run makes about 510 Meko calls across 22 MCP tools, plus Meko's memory-history endpoint.
+A full demo run makes about 510 Meko calls across 22 MCP tools, plus Meko's memory-history endpoint. `share` adds 7 more: `project_list`, `project_create`, `project_describe`, `project_add_datapack`, `project_stats`, `project_delete` and `datapack_describe`.
 
 ## Quick start
 
-You need Python 3.9+ and Meko. The core uses only the standard library. The [CI workflow](.github/workflows/ci.yml) runs exactly these steps on a fresh Linux machine.
+You need Python 3.9+ and Meko. The core uses only the standard library. The [CI workflow](.github/workflows/ci.yml) runs exactly these steps on a fresh Linux machine, and a second CI job runs the same demo with the ledger on YugabyteDB (`yugabytedb/yugabyte` container), so the SQL path is tested too. Without `DATABASE_URL` the ledger falls back to SQLite and `doctor` says so.
 
 ```sh
 # 1. Meko, locally (Apple Silicon Mac or Linux). The installer starts it.
@@ -281,7 +320,8 @@ meko status                 # wait for "Context engine ready"
 # 2. IncidentTrail
 git clone https://github.com/kartikey54/incident-trail && cd incident-trail
 python3 -m incident_trail doctor   # 1-2 s: Meko, context engine, indexing, ledger
-python3 -m incident_trail demo     # about 30 s with the rule engine
+python3 -m incident_trail demo     # about 20-30 s with the rule engine
+python3 -m incident_trail share    # about 10 s: two teams share a lesson through a Meko project
 ```
 
 If you stop Meko and start it again, start it from its real path: `"$(readlink -f "$(command -v meko)")" start`. Started through the `~/.local/bin/meko` link, Meko looks for its context engine next to the link and runs without it. `doctor` reads `meko status`, names this case and prints the exact command for your machine.
@@ -322,6 +362,7 @@ python3 -m incident_trail lesson <id>                # one lesson: text, track r
 python3 -m incident_trail ask "how many incidents came from a pool cut in a deploy?"
 python3 -m incident_trail extract INC-103            # Meko's own extractor: lesson candidates for review
 python3 -m incident_trail benchmark --runs 3         # the A/B above
+python3 -m incident_trail share                      # two teams in one Meko project, one team outside it
 python3 -m incident_trail reset
 ```
 
@@ -335,7 +376,7 @@ Say no at the approval prompt. The run stops and the rejection is recorded. `run
 python3 -m unittest discover -s tests -v
 ```
 
-27 tests. Unit tests cover signal detection on all eight incidents (including raw Prometheus text and a `pg_stat_activity` table), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, and reject-then-resume. They skip themselves when no Meko is running; CI runs them all.
+28 tests. Unit tests cover signal detection on all eight incidents (including raw Prometheus text and a `pg_stat_activity` table), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, reject-then-resume, and a team in the same Meko project reusing another team's lesson while a team outside it does not. They skip themselves when no Meko is running; CI runs them all.
 
 ## Project layout
 
@@ -352,7 +393,7 @@ data/
   incidents/    8 synthetic incidents (alerts, logs, deploys, config audit, metrics, db activity, truth label)
 docs/           audit reports, benchmark results, recorded demo, screenshots
 scripts/        ask-with-claude-code.sh
-.github/        CI: install Meko, doctor, demo, all tests
+.github/        CI: install Meko, doctor, demo, share, all tests; a second job runs the demo with the ledger on YugabyteDB
 ```
 
 ## Honest notes
@@ -364,7 +405,7 @@ scripts/        ask-with-claude-code.sh
 - **Claude tokens are the API's own counts**, sent through a local proxy that adds a small fixed prompt to every call; both arms pay it. Rule-engine tokens are prompt characters / 4.
 - **Checking lessons is not free.** On a look-alike the check, and the track record that comes with each lesson, cost more tokens than the control. That is the price of not reusing a wrong lesson.
 - **The approvals in `demo` and `benchmark` are automatic**, and the trace says so (`--yes`). `run` without `--yes` asks a person; `learnings` without `--approve` only lists.
-- **Meko's memory history is read through its REST API** (`/api/v1/memories/<id>/history`); the local Meko 1.20261215.0 has no MCP tool for it yet. It also does not list `track_token_usage`, so that path is not exercised in the recorded runs.
+- **Meko's memory history is read through its REST API** (`/api/v1/memories/<id>/history`); the local Meko 1.20261215.0 has no MCP tool for it yet. If the call fails, the client says so on stderr instead of showing an empty history. It also does not list `track_token_usage`, so that path is not exercised in the recorded runs.
 - **Meko's extractor is optional, and its output varies.** In one recorded run it proposed 5 candidates, one with the wrong incident id; a later run over 118 turns proposed none. That is why its candidates go through the same human review, are only approved by id, and the demo does not depend on them.
 - The hash chain lives in Meko: it catches edits inside the log, not someone who rewrites the whole datapack.
 

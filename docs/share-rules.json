@@ -1,0 +1,115 @@
+{
+ "reasoner": "rules",
+ "model": "rule engine",
+ "project": "IncidentTrail SRE",
+ "teams": {
+  "team-payments": {
+   "datapack_id": "95b13406-0e69-4904-a661-bf7005e5dd19",
+   "in_project": true,
+   "reads_from": [],
+   "incidents": [
+    {
+     "incident": "INC-101",
+     "kind": "first: deploy lowered DB_POOL_MAX",
+     "reused_lesson": null,
+     "lesson_checks": [],
+     "steps": 13,
+     "model_tokens_in": 3583,
+     "cause_found": "pool_lowered_by_deploy",
+     "truth": "pool_lowered_by_deploy"
+    }
+   ]
+  },
+  "team-storefront": {
+   "datapack_id": "b040b413-be0e-42fa-90fb-6d4d56072f55",
+   "in_project": true,
+   "reads_from": [
+    "team-payments"
+   ],
+   "incidents": [
+    {
+     "incident": "INC-102",
+     "kind": "repeat: Hikari config key",
+     "reused_lesson": "learning:a4c24a26-247f-4c00-a7f9-2e56d4d4fedd",
+     "lesson_checks": [
+      {
+       "lesson": "learning:a4c24a26-247f-4c00-a7f9-2e56d4d4fedd",
+       "accepted": true,
+       "from": "team-payments"
+      }
+     ],
+     "steps": 14,
+     "model_tokens_in": 3369,
+     "cause_found": "pool_lowered_by_deploy",
+     "truth": "pool_lowered_by_deploy"
+    },
+    {
+     "incident": "INC-106",
+     "kind": "look-alike: pool cut by hand, no deploy",
+     "reused_lesson": null,
+     "lesson_checks": [
+      {
+       "lesson": "learning:a4c24a26-247f-4c00-a7f9-2e56d4d4fedd",
+       "accepted": false,
+       "from": "team-payments"
+      }
+     ],
+     "steps": 15,
+     "model_tokens_in": 4880,
+     "cause_found": "pool_lowered_outside_deploy",
+     "truth": "pool_lowered_outside_deploy"
+    }
+   ]
+  },
+  "team-isolated": {
+   "datapack_id": "ca1fda5d-7b9c-4551-b87a-6a41dbdad646",
+   "in_project": false,
+   "reads_from": [],
+   "incidents": [
+    {
+     "incident": "INC-102",
+     "kind": "repeat: Hikari config key",
+     "reused_lesson": null,
+     "lesson_checks": [],
+     "steps": 13,
+     "model_tokens_in": 3274,
+     "cause_found": "pool_lowered_by_deploy",
+     "truth": "pool_lowered_by_deploy"
+    },
+    {
+     "incident": "INC-106",
+     "kind": "look-alike: pool cut by hand, no deploy",
+     "reused_lesson": null,
+     "lesson_checks": [],
+     "steps": 13,
+     "model_tokens_in": 4261,
+     "cause_found": "pool_lowered_outside_deploy",
+     "truth": "pool_lowered_outside_deploy"
+    }
+   ]
+  }
+ },
+ "owner_track_records": [
+  {
+   "memory_id": "ee6c5a84-5bdb-464e-94a1-08e102359cb9",
+   "text": "Track record of learning:a4c24a26-247f-4c00-a7f9-2e56d4d4fedd: INC-102 (payments-api, team-storefront) held. INC-106 (shipping-api, team-storefront) did not fit, lacks pool_lowered_by_deploy, recent_deploy.",
+   "history": [
+    "v1 ADD 2026-12-17T23:39:02: INC-102 (payments-api, team-storefront) held",
+    "v2 UPDATE 2026-12-17T23:39:04: INC-106 (shipping-api, team-storefront) did not fit, lacks pool_lowered_by_deploy, recent_deploy"
+   ]
+  }
+ ],
+ "project_stats": {
+  "kb_files_by_type": {
+   "text/markdown": 18
+  },
+  "searches_hybrid": 9,
+  "searches_kb": 12,
+  "searches_memory": 12,
+  "conversations": 10,
+  "kb_files": 18,
+  "kb_chunks": 61,
+  "artifacts": 19,
+  "artifact_bytes": 14251
+ }
+}
