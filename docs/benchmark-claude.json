@@ -5,121 +5,1909 @@
   "INC-101",
   "INC-102",
   "INC-103",
-  "INC-104"
+  "INC-104",
+  "INC-105",
+  "INC-106",
+  "INC-107",
+  "INC-108"
  ],
- "arms": {
-  "memory": [
-   {
-    "incident": "INC-101",
-    "service": "checkout-api",
-    "steps": 12,
-    "sim_minutes": 32,
-    "tokens_in": 6150,
-    "tokens_out": 2484,
-    "reused_lesson": null,
-    "lessons_rejected": 0,
-    "tokens_measured": true,
-    "fallbacks": 0
+ "runs": [
+  {
+   "arms": {
+    "memory": [
+     {
+      "incident": "INC-101",
+      "service": "checkout-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 7637,
+      "tokens_out": 2408,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 20.6
+     },
+     {
+      "incident": "INC-102",
+      "service": "payments-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 6484,
+      "tokens_out": 1487,
+      "reused_lesson": "learning:1a6ce0b7-a74e-4ed5-b1e8-64356bfb0606",
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 12.9
+     },
+     {
+      "incident": "INC-103",
+      "service": "orders-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 11831,
+      "tokens_out": 2501,
+      "reused_lesson": null,
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 22.1
+     },
+     {
+      "incident": "INC-104",
+      "service": "inventory-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7142,
+      "tokens_out": 2204,
+      "reused_lesson": "learning:1a6ce0b7-a74e-4ed5-b1e8-64356bfb0606",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 17.8
+     },
+     {
+      "incident": "INC-105",
+      "service": "search-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7302,
+      "tokens_out": 1998,
+      "reused_lesson": "learning:1a6ce0b7-a74e-4ed5-b1e8-64356bfb0606",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 19.5
+     },
+     {
+      "incident": "INC-106",
+      "service": "shipping-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 13313,
+      "tokens_out": 3120,
+      "reused_lesson": null,
+      "lessons_rejected": 2,
+      "tokens_measured": true,
+      "fallbacks": 1,
+      "model_calls": 6,
+      "wall_seconds": 26.7
+     },
+     {
+      "incident": "INC-107",
+      "service": "reports-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7993,
+      "tokens_out": 3023,
+      "reused_lesson": "learning:b4c0938e-6a54-4112-9415-b276004ee1bc",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 28.3
+     },
+     {
+      "incident": "INC-108",
+      "service": "catalog-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 14171,
+      "tokens_out": 2919,
+      "reused_lesson": null,
+      "lessons_rejected": 3,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 25.8
+     }
+    ],
+    "control": [
+     {
+      "incident": "INC-101",
+      "service": "checkout-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 7870,
+      "tokens_out": 2662,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 23.1
+     },
+     {
+      "incident": "INC-102",
+      "service": "payments-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 8388,
+      "tokens_out": 1788,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 14.8
+     },
+     {
+      "incident": "INC-103",
+      "service": "orders-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10950,
+      "tokens_out": 2278,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 19.4
+     },
+     {
+      "incident": "INC-104",
+      "service": "inventory-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10803,
+      "tokens_out": 2197,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 18.9
+     },
+     {
+      "incident": "INC-105",
+      "service": "search-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11665,
+      "tokens_out": 2596,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 21.9
+     },
+     {
+      "incident": "INC-106",
+      "service": "shipping-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11609,
+      "tokens_out": 2493,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 25.6
+     },
+     {
+      "incident": "INC-107",
+      "service": "reports-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11761,
+      "tokens_out": 1968,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 19.6
+     },
+     {
+      "incident": "INC-108",
+      "service": "catalog-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11019,
+      "tokens_out": 2594,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 23.1
+     }
+    ]
    },
-   {
-    "incident": "INC-102",
-    "service": "payments-api",
-    "steps": 12,
-    "sim_minutes": 13,
-    "tokens_in": 5695,
-    "tokens_out": 1507,
-    "reused_lesson": "learning:e65bdc83-7c6e-46a1-af2e-18e2ed7ce0d7",
-    "lessons_rejected": 0,
-    "tokens_measured": true,
-    "fallbacks": 0
+   "scores": {
+    "memory": {
+     "correct_accepts": 4,
+     "correct_rejects": 9,
+     "wrong_accepts": 0,
+     "missed_accepts": 0,
+     "incidents": [
+      {
+       "incident": "INC-101",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-102",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-103",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-104",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-105",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-106",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-107",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-108",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      }
+     ],
+     "checks": 13
+    },
+    "control": {
+     "correct_accepts": 0,
+     "correct_rejects": 0,
+     "wrong_accepts": 0,
+     "missed_accepts": 0,
+     "incidents": [
+      {
+       "incident": "INC-101",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-102",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-103",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-104",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-105",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-106",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-107",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-108",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      }
+     ],
+     "checks": 0
+    }
    },
-   {
-    "incident": "INC-103",
-    "service": "orders-api",
-    "steps": 13,
-    "sim_minutes": 33,
-    "tokens_in": 10180,
-    "tokens_out": 1936,
-    "reused_lesson": null,
-    "lessons_rejected": 1,
-    "tokens_measured": true,
-    "fallbacks": 0
-   },
-   {
-    "incident": "INC-104",
-    "service": "inventory-api",
-    "steps": 12,
-    "sim_minutes": 13,
-    "tokens_in": 6008,
-    "tokens_out": 1775,
-    "reused_lesson": "learning:e65bdc83-7c6e-46a1-af2e-18e2ed7ce0d7",
-    "lessons_rejected": 1,
-    "tokens_measured": true,
-    "fallbacks": 0
+   "meko_metrics": {
+    "memory": {
+     "searches": 24,
+     "context_size": {
+      "tokens": 53322,
+      "knowledge": {
+       "count": 42,
+       "tokens": 42000
+      },
+      "memories": {
+       "count": 23,
+       "tokens": 4600
+      },
+      "conversations": {
+       "count": 118,
+       "tokens": 6722
+      }
+     },
+     "context_efficiency": {
+      "saved_pct": 86,
+      "tokens_saved": 710000,
+      "tokens_sent": 118000
+     },
+     "context_relevance": {
+      "high": 16,
+      "low": 136,
+      "mid": 225,
+      "relevant_pct": 64
+     }
+    },
+    "control": {
+     "searches": 24,
+     "context_size": {
+      "tokens": 44725,
+      "knowledge": {
+       "count": 33,
+       "tokens": 33000
+      },
+      "memories": {
+       "count": 32,
+       "tokens": 6400
+      },
+      "conversations": {
+       "count": 104,
+       "tokens": 5325
+      }
+     },
+     "context_efficiency": {
+      "saved_pct": 86,
+      "tokens_saved": 633800,
+      "tokens_sent": 101200
+     },
+     "context_relevance": {
+      "high": 18,
+      "low": 129,
+      "mid": 227,
+      "relevant_pct": 66
+     }
+    }
    }
-  ],
-  "control": [
-   {
-    "incident": "INC-101",
-    "service": "checkout-api",
-    "steps": 12,
-    "sim_minutes": 32,
-    "tokens_in": 6090,
-    "tokens_out": 2046,
-    "reused_lesson": null,
-    "lessons_rejected": 0,
-    "tokens_measured": true,
-    "fallbacks": 0
+  },
+  {
+   "arms": {
+    "memory": [
+     {
+      "incident": "INC-101",
+      "service": "checkout-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 7556,
+      "tokens_out": 2460,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 21.0
+     },
+     {
+      "incident": "INC-102",
+      "service": "payments-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 6286,
+      "tokens_out": 1592,
+      "reused_lesson": "learning:e85efb7f-d880-4455-90eb-c86507781d31",
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 15.0
+     },
+     {
+      "incident": "INC-103",
+      "service": "orders-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 11863,
+      "tokens_out": 2533,
+      "reused_lesson": null,
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 22.9
+     },
+     {
+      "incident": "INC-104",
+      "service": "inventory-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7055,
+      "tokens_out": 2106,
+      "reused_lesson": "learning:e85efb7f-d880-4455-90eb-c86507781d31",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 17.0
+     },
+     {
+      "incident": "INC-105",
+      "service": "search-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7299,
+      "tokens_out": 1832,
+      "reused_lesson": "learning:e85efb7f-d880-4455-90eb-c86507781d31",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 17.7
+     },
+     {
+      "incident": "INC-106",
+      "service": "shipping-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 13431,
+      "tokens_out": 3126,
+      "reused_lesson": null,
+      "lessons_rejected": 2,
+      "tokens_measured": true,
+      "fallbacks": 1,
+      "model_calls": 6,
+      "wall_seconds": 27.2
+     },
+     {
+      "incident": "INC-107",
+      "service": "reports-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 8206,
+      "tokens_out": 2812,
+      "reused_lesson": "learning:9b4063d3-5cba-4fa2-9ff9-07f3e85f6eb7",
+      "lessons_rejected": 2,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 23.2
+     },
+     {
+      "incident": "INC-108",
+      "service": "catalog-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 13529,
+      "tokens_out": 3264,
+      "reused_lesson": null,
+      "lessons_rejected": 2,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 26.9
+     }
+    ],
+    "control": [
+     {
+      "incident": "INC-101",
+      "service": "checkout-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 7725,
+      "tokens_out": 2394,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 19.4
+     },
+     {
+      "incident": "INC-102",
+      "service": "payments-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 8370,
+      "tokens_out": 2060,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 18.9
+     },
+     {
+      "incident": "INC-103",
+      "service": "orders-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10964,
+      "tokens_out": 2426,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 22.7
+     },
+     {
+      "incident": "INC-104",
+      "service": "inventory-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10787,
+      "tokens_out": 2216,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 18.3
+     },
+     {
+      "incident": "INC-105",
+      "service": "search-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11900,
+      "tokens_out": 3068,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 27.6
+     },
+     {
+      "incident": "INC-106",
+      "service": "shipping-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11803,
+      "tokens_out": 2562,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 21.5
+     },
+     {
+      "incident": "INC-107",
+      "service": "reports-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 12454,
+      "tokens_out": 2247,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 19.3
+     },
+     {
+      "incident": "INC-108",
+      "service": "catalog-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11148,
+      "tokens_out": 2762,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 24.5
+     }
+    ]
    },
-   {
-    "incident": "INC-102",
-    "service": "payments-api",
-    "steps": 12,
-    "sim_minutes": 32,
-    "tokens_in": 7143,
-    "tokens_out": 1711,
-    "reused_lesson": null,
-    "lessons_rejected": 0,
-    "tokens_measured": true,
-    "fallbacks": 0
+   "scores": {
+    "memory": {
+     "correct_accepts": 4,
+     "correct_rejects": 9,
+     "wrong_accepts": 0,
+     "missed_accepts": 0,
+     "incidents": [
+      {
+       "incident": "INC-101",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-102",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-103",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-104",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-105",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-106",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-107",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-108",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      }
+     ],
+     "checks": 13
+    },
+    "control": {
+     "correct_accepts": 0,
+     "correct_rejects": 0,
+     "wrong_accepts": 0,
+     "missed_accepts": 0,
+     "incidents": [
+      {
+       "incident": "INC-101",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-102",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-103",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-104",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-105",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-106",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-107",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-108",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      }
+     ],
+     "checks": 0
+    }
    },
-   {
-    "incident": "INC-103",
-    "service": "orders-api",
-    "steps": 12,
-    "sim_minutes": 32,
-    "tokens_in": 9395,
-    "tokens_out": 1464,
-    "reused_lesson": null,
-    "lessons_rejected": 0,
-    "tokens_measured": true,
-    "fallbacks": 0
-   },
-   {
-    "incident": "INC-104",
-    "service": "inventory-api",
-    "steps": 12,
-    "sim_minutes": 32,
-    "tokens_in": 9056,
-    "tokens_out": 1686,
-    "reused_lesson": null,
-    "lessons_rejected": 0,
-    "tokens_measured": true,
-    "fallbacks": 0
+   "meko_metrics": {
+    "memory": {
+     "searches": 24,
+     "context_size": {
+      "tokens": 53308,
+      "knowledge": {
+       "count": 42,
+       "tokens": 42000
+      },
+      "memories": {
+       "count": 23,
+       "tokens": 4600
+      },
+      "conversations": {
+       "count": 118,
+       "tokens": 6708
+      }
+     },
+     "context_efficiency": {
+      "saved_pct": 85,
+      "tokens_saved": 706000,
+      "tokens_sent": 122000
+     },
+     "context_relevance": {
+      "high": 18,
+      "low": 147,
+      "mid": 220,
+      "relevant_pct": 62
+     }
+    },
+    "control": {
+     "searches": 24,
+     "context_size": {
+      "tokens": 44886,
+      "knowledge": {
+       "count": 33,
+       "tokens": 33000
+      },
+      "memories": {
+       "count": 32,
+       "tokens": 6400
+      },
+      "conversations": {
+       "count": 104,
+       "tokens": 5486
+      }
+     },
+     "context_efficiency": {
+      "saved_pct": 86,
+      "tokens_saved": 632800,
+      "tokens_sent": 102200
+     },
+     "context_relevance": {
+      "high": 19,
+      "low": 145,
+      "mid": 210,
+      "relevant_pct": 61
+     }
+    }
    }
-  ]
- },
+  },
+  {
+   "arms": {
+    "memory": [
+     {
+      "incident": "INC-101",
+      "service": "checkout-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 7420,
+      "tokens_out": 1989,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 23.8
+     },
+     {
+      "incident": "INC-102",
+      "service": "payments-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 6430,
+      "tokens_out": 1705,
+      "reused_lesson": "learning:87346e7a-e2af-42e9-aee3-d0d0285198b4",
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 18.8
+     },
+     {
+      "incident": "INC-103",
+      "service": "orders-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 11641,
+      "tokens_out": 2542,
+      "reused_lesson": null,
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 22.0
+     },
+     {
+      "incident": "INC-104",
+      "service": "inventory-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7185,
+      "tokens_out": 1970,
+      "reused_lesson": "learning:87346e7a-e2af-42e9-aee3-d0d0285198b4",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 19.5
+     },
+     {
+      "incident": "INC-105",
+      "service": "search-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 7360,
+      "tokens_out": 2210,
+      "reused_lesson": "learning:87346e7a-e2af-42e9-aee3-d0d0285198b4",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 31.2
+     },
+     {
+      "incident": "INC-106",
+      "service": "shipping-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 13614,
+      "tokens_out": 2824,
+      "reused_lesson": null,
+      "lessons_rejected": 2,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 27.9
+     },
+     {
+      "incident": "INC-107",
+      "service": "reports-api",
+      "steps": 14,
+      "sim_minutes": 14,
+      "tokens_in": 8169,
+      "tokens_out": 2848,
+      "reused_lesson": "learning:a3d03994-51ea-4c72-8865-a9f8b168cfb4",
+      "lessons_rejected": 1,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 28.7
+     },
+     {
+      "incident": "INC-108",
+      "service": "catalog-api",
+      "steps": 15,
+      "sim_minutes": 34,
+      "tokens_in": 13160,
+      "tokens_out": 2892,
+      "reused_lesson": null,
+      "lessons_rejected": 2,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 6,
+      "wall_seconds": 36.4
+     }
+    ],
+    "control": [
+     {
+      "incident": "INC-101",
+      "service": "checkout-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 7768,
+      "tokens_out": 2573,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 35.5
+     },
+     {
+      "incident": "INC-102",
+      "service": "payments-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 8426,
+      "tokens_out": 1778,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 25.7
+     },
+     {
+      "incident": "INC-103",
+      "service": "orders-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10935,
+      "tokens_out": 2524,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 37.0
+     },
+     {
+      "incident": "INC-104",
+      "service": "inventory-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10897,
+      "tokens_out": 2143,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 23.7
+     },
+     {
+      "incident": "INC-105",
+      "service": "search-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11420,
+      "tokens_out": 2043,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 33.1
+     },
+     {
+      "incident": "INC-106",
+      "service": "shipping-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11504,
+      "tokens_out": 2463,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 36.8
+     },
+     {
+      "incident": "INC-107",
+      "service": "reports-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 11756,
+      "tokens_out": 2338,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 31.5
+     },
+     {
+      "incident": "INC-108",
+      "service": "catalog-api",
+      "steps": 13,
+      "sim_minutes": 33,
+      "tokens_in": 10771,
+      "tokens_out": 3011,
+      "reused_lesson": null,
+      "lessons_rejected": 0,
+      "tokens_measured": true,
+      "fallbacks": 0,
+      "model_calls": 5,
+      "wall_seconds": 34.0
+     }
+    ]
+   },
+   "scores": {
+    "memory": {
+     "correct_accepts": 4,
+     "correct_rejects": 8,
+     "wrong_accepts": 0,
+     "missed_accepts": 0,
+     "incidents": [
+      {
+       "incident": "INC-101",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-102",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-103",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-104",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-105",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-106",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-107",
+       "outcome": "correct reuse",
+       "lesson_available": true,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-108",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      }
+     ],
+     "checks": 12
+    },
+    "control": {
+     "correct_accepts": 0,
+     "correct_rejects": 0,
+     "wrong_accepts": 0,
+     "missed_accepts": 0,
+     "incidents": [
+      {
+       "incident": "INC-101",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-102",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-103",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-104",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-105",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-106",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-107",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      },
+      {
+       "incident": "INC-108",
+       "outcome": "correctly not reused",
+       "lesson_available": false,
+       "diagnosis_correct": true
+      }
+     ],
+     "checks": 0
+    }
+   },
+   "meko_metrics": {
+    "memory": {
+     "searches": 24,
+     "context_size": {
+      "tokens": 53403,
+      "knowledge": {
+       "count": 42,
+       "tokens": 42000
+      },
+      "memories": {
+       "count": 23,
+       "tokens": 4600
+      },
+      "conversations": {
+       "count": 118,
+       "tokens": 6803
+      }
+     },
+     "context_efficiency": {
+      "saved_pct": 86,
+      "tokens_saved": 710000,
+      "tokens_sent": 118000
+     },
+     "context_relevance": {
+      "high": 16,
+      "low": 149,
+      "mid": 216,
+      "relevant_pct": 61
+     }
+    },
+    "control": {
+     "searches": 24,
+     "context_size": {
+      "tokens": 45094,
+      "knowledge": {
+       "count": 33,
+       "tokens": 33000
+      },
+      "memories": {
+       "count": 32,
+       "tokens": 6400
+      },
+      "conversations": {
+       "count": 104,
+       "tokens": 5694
+      }
+     },
+     "context_efficiency": {
+      "saved_pct": 86,
+      "tokens_saved": 632800,
+      "tokens_sent": 102200
+     },
+     "context_relevance": {
+      "high": 18,
+      "low": 145,
+      "mid": 217,
+      "relevant_pct": 62
+     }
+    }
+   }
+  }
+ ],
  "ledger": "yugabytedb (PostgreSQL 15.12-YB-2026.1.3.3-b0)",
- "totals": {
-  "memory": [
-   49,
-   91,
-   28033
+ "summary": {
+  "incidents": {
+   "INC-101": {
+    "what": "first: deploy lowered DB_POOL_MAX",
+    "memory": {
+     "tokens_in": {
+      "mean": 7537.7,
+      "min": 7420,
+      "max": 7637
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 21.8,
+      "min": 20.6,
+      "max": 23.8
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 7787.7,
+      "min": 7725,
+      "max": 7870
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 26.0,
+      "min": 19.4,
+      "max": 35.5
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correctly not reused",
+     "correctly not reused",
+     "correctly not reused"
+    ]
+   },
+   "INC-102": {
+    "what": "repeat: Hikari config key",
+    "memory": {
+     "tokens_in": {
+      "mean": 6400,
+      "min": 6286,
+      "max": 6484
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 15.6,
+      "min": 12.9,
+      "max": 18.8
+     },
+     "steps": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "sim_minutes": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "reused_lesson": [
+      true,
+      true,
+      true
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 8394.7,
+      "min": 8370,
+      "max": 8426
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 19.8,
+      "min": 14.8,
+      "max": 25.7
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correct reuse",
+     "correct reuse",
+     "correct reuse"
+    ]
+   },
+   "INC-103": {
+    "what": "look-alike: runaway batch query",
+    "memory": {
+     "tokens_in": {
+      "mean": 11778.3,
+      "min": 11641,
+      "max": 11863
+     },
+     "model_calls": {
+      "mean": 6,
+      "min": 6,
+      "max": 6
+     },
+     "wall_seconds": {
+      "mean": 22.3,
+      "min": 22.0,
+      "max": 22.9
+     },
+     "steps": {
+      "mean": 15,
+      "min": 15,
+      "max": 15
+     },
+     "sim_minutes": {
+      "mean": 34,
+      "min": 34,
+      "max": 34
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 10949.7,
+      "min": 10935,
+      "max": 10964
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 26.4,
+      "min": 19.4,
+      "max": 37.0
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correctly not reused",
+     "correctly not reused",
+     "correctly not reused"
+    ]
+   },
+   "INC-104": {
+    "what": "repeat: Python, new log text",
+    "memory": {
+     "tokens_in": {
+      "mean": 7127.3,
+      "min": 7055,
+      "max": 7185
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 18.1,
+      "min": 17.0,
+      "max": 19.5
+     },
+     "steps": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "sim_minutes": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "reused_lesson": [
+      true,
+      true,
+      true
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 10829,
+      "min": 10787,
+      "max": 10897
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 20.3,
+      "min": 18.3,
+      "max": 23.7
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correct reuse",
+     "correct reuse",
+     "correct reuse"
+    ]
+   },
+   "INC-105": {
+    "what": "repeat: Go pgxpool, raw metrics",
+    "memory": {
+     "tokens_in": {
+      "mean": 7320.3,
+      "min": 7299,
+      "max": 7360
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 22.8,
+      "min": 17.7,
+      "max": 31.2
+     },
+     "steps": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "sim_minutes": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "reused_lesson": [
+      true,
+      true,
+      true
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 11661.7,
+      "min": 11420,
+      "max": 11900
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 27.5,
+      "min": 21.9,
+      "max": 33.1
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correct reuse",
+     "correct reuse",
+     "correct reuse"
+    ]
+   },
+   "INC-106": {
+    "what": "look-alike: pool cut by hand, no deploy",
+    "memory": {
+     "tokens_in": {
+      "mean": 13452.7,
+      "min": 13313,
+      "max": 13614
+     },
+     "model_calls": {
+      "mean": 6,
+      "min": 6,
+      "max": 6
+     },
+     "wall_seconds": {
+      "mean": 27.3,
+      "min": 26.7,
+      "max": 27.9
+     },
+     "steps": {
+      "mean": 15,
+      "min": 15,
+      "max": 15
+     },
+     "sim_minutes": {
+      "mean": 34,
+      "min": 34,
+      "max": 34
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 11638.7,
+      "min": 11504,
+      "max": 11803
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 28.0,
+      "min": 21.5,
+      "max": 36.8
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correctly not reused",
+     "correctly not reused",
+     "correctly not reused"
+    ]
+   },
+   "INC-107": {
+    "what": "repeat of the INC-103 lesson",
+    "memory": {
+     "tokens_in": {
+      "mean": 8122.7,
+      "min": 7993,
+      "max": 8206
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 26.7,
+      "min": 23.2,
+      "max": 28.7
+     },
+     "steps": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "sim_minutes": {
+      "mean": 14,
+      "min": 14,
+      "max": 14
+     },
+     "reused_lesson": [
+      true,
+      true,
+      true
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 11990.3,
+      "min": 11756,
+      "max": 12454
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 23.5,
+      "min": 19.3,
+      "max": 31.5
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correct reuse",
+     "correct reuse",
+     "correct reuse"
+    ]
+   },
+   "INC-108": {
+    "what": "look-alike: connection leak",
+    "memory": {
+     "tokens_in": {
+      "mean": 13620,
+      "min": 13160,
+      "max": 14171
+     },
+     "model_calls": {
+      "mean": 6,
+      "min": 6,
+      "max": 6
+     },
+     "wall_seconds": {
+      "mean": 29.7,
+      "min": 25.8,
+      "max": 36.4
+     },
+     "steps": {
+      "mean": 15,
+      "min": 15,
+      "max": 15
+     },
+     "sim_minutes": {
+      "mean": 34,
+      "min": 34,
+      "max": 34
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "control": {
+     "tokens_in": {
+      "mean": 10979.3,
+      "min": 10771,
+      "max": 11148
+     },
+     "model_calls": {
+      "mean": 5,
+      "min": 5,
+      "max": 5
+     },
+     "wall_seconds": {
+      "mean": 27.2,
+      "min": 23.1,
+      "max": 34.0
+     },
+     "steps": {
+      "mean": 13,
+      "min": 13,
+      "max": 13
+     },
+     "sim_minutes": {
+      "mean": 33,
+      "min": 33,
+      "max": 33
+     },
+     "reused_lesson": [
+      false,
+      false,
+      false
+     ]
+    },
+    "outcome": [
+     "correctly not reused",
+     "correctly not reused",
+     "correctly not reused"
+    ]
+   }
+  },
+  "totals": {
+   "memory": {
+    "tokens_in": {
+     "mean": 75359,
+     "min": 74979,
+     "max": 75873
+    },
+    "model_calls": {
+     "mean": 43,
+     "min": 43,
+     "max": 43
+    },
+    "wall_seconds": {
+     "mean": 184.3,
+     "min": 170.9,
+     "max": 208.29999999999998
+    },
+    "sim_minutes": {
+     "mean": 191,
+     "min": 191,
+     "max": 191
+    }
+   },
+   "control": {
+    "tokens_in": {
+     "mean": 84231,
+     "min": 83477,
+     "max": 85151
+    },
+    "model_calls": {
+     "mean": 40,
+     "min": 40,
+     "max": 40
+    },
+    "wall_seconds": {
+     "mean": 198.6,
+     "min": 166.39999999999998,
+     "max": 257.3
+    },
+    "sim_minutes": {
+     "mean": 264,
+     "min": 264,
+     "max": 264
+    }
+   }
+  },
+  "lesson_checks": {
+   "checks": [
+    13,
+    13,
+    12
+   ],
+   "correct_accepts": [
+    4,
+    4,
+    4
+   ],
+   "correct_rejects": [
+    9,
+    9,
+    8
+   ],
+   "wrong_accepts": [
+    0,
+    0,
+    0
+   ],
+   "missed_accepts": [
+    0,
+    0,
+    0
+   ]
+  },
+  "repeat_incidents": [
+   "INC-102",
+   "INC-104",
+   "INC-105",
+   "INC-107"
   ],
-  "control": [
-   48,
-   128,
-   31684
-  ]
+  "repeat_tokens": {
+   "memory": {
+    "mean": 28970.3,
+    "min": 28846,
+    "max": 29144
+   },
+   "control": {
+    "mean": 42875.7,
+    "min": 42499,
+    "max": 43511
+   }
+  },
+  "runs": 3
  }
 }

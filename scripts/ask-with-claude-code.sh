@@ -2,7 +2,7 @@
 # Ask an off-the-shelf MCP client (Claude Code) about the incidents, using only Meko's tools.
 # The Meko token goes into a private temp file and is deleted afterwards; nothing is written to the repo.
 set -eu
-Q="${1:-In the Meko datapack named incident-trail: why did we roll back payments-api, who approved it, and which approved team lesson was reused? Cite Meko message or memory ids. At most 6 short lines.}"
+Q="${1:-In the Meko datapack named incident-trail: for incident INC-106 on shipping-api, why did the agents not roll back the deploy, which team lesson did they reject and why, and who approved the fix? Cite Meko message or memory ids. At most 6 short lines.}"
 CFG=$(mktemp)
 trap 'rm -f "$CFG"' EXIT
 chmod 600 "$CFG"

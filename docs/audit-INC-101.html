@@ -5,201 +5,263 @@ li{margin:0 0 14px 0;padding:10px 16px;position:relative} li:before{content:'';p
 li.triage-agent:before{background:#2dd4bf} li.remediation-agent:before{background:#fbbf24} li.postmortem-agent:before{background:#c084fc} li.oncall-human:before{background:#4ade80}
 .meta{color:#9aa4b2;font-size:13px} .meta i{color:#e6e6e6;font-style:normal;margin-left:6px} time{float:right}
 .out{margin:4px 0;font-weight:500} .why{color:#b8c0cc;font-size:14px} .refs span{display:inline-block;font:12px ui-monospace,monospace;margin:6px 6px 0 0;padding:1px 6px;border-radius:4px;background:#1b2130}
-details{margin-top:8px} summary{cursor:pointer;color:#7dd3fc;font-size:13px} pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6} .h.ok{color:#4ade80} .h.bad{color:#f87171} .id{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px} .lc{font-size:13.5px;margin-top:6px;padding:4px 8px;border-radius:4px} .lc.yes{background:#12301f;color:#86efac} .lc.no{background:#3a1717;color:#fca5a5}</style>
-<h1>INC-101: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. 13 decisions.
-Evidence re-hashed: 6/6 verified. Decision hash chain: 13/13 intact.</p><ol><li class='triage-agent'><div class='meta'><b>#1</b> triage-agent
-          <i>observe</i><time>2026-12-17T02:28:57</time></div>
+details{margin-top:8px} summary{cursor:pointer;color:#7dd3fc;font-size:13px} pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6} .h.ok{color:#4ade80} .h.bad{color:#f87171} .id{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px} .lc{font-size:13.5px;margin-top:6px;padding:4px 8px;border-radius:4px} .lc.yes{background:#12301f;color:#86efac} .lc.no{background:#3a1717;color:#fca5a5}
+h2{font-weight:600;margin-top:36px} ul.tr{padding-left:18px} ol.v{font:13px/1.6 ui-monospace,monospace;color:#c8d0da;padding-left:22px}</style>
+<h1>INC-101: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. 14 decisions.
+Evidence re-hashed: 6/6 verified. Decision hash chain: 14/14 intact.</p><ol><li class='triage-agent'><div class='meta'><b>#1</b> triage-agent
+          <i>observe</i><time>2026-12-17T04:13:13</time></div>
           <div class='out'>stored 4 evidence artifacts: alerts.json=c6b968db26, app.log=6752a569f2, deploys.json=bf111aca3e, metrics.json=68c412eaa2</div><div class='why'>Keep the raw evidence before any model call, so every later decision can be checked against it.</div>
           <div class='refs'><span class='h ok'>c6b968db26</span><span class='h ok'>6752a569f2</span><span class='h ok'>bf111aca3e</span><span class='h ok'>68c412eaa2</span></div><details><summary>explain this decision</summary><pre>Decision #1 of INC-101: the triage agent saved the raw evidence.
 
   It was given:   page: checkout-api returning 5xx
-  It decided:     stored 4 evidence artifacts: alerts.json=c6b968db26, app.log=6752a569f2, deploys.json=bf111aca3e, metrics.json=68c412eaa2
-  Because:        Keep the raw evidence before any model call, so every later decision can be checked against it.
+  It decided:     stored 4 evidence artifacts: alerts.json=c6b968db26, app.log=6752a569f2,
+                  deploys.json=bf111aca3e, metrics.json=68c412eaa2
+  Because:        Keep the raw evidence before any model call, so every later decision can be
+                  checked against it.
   Evidence:       alerts.json sha256 c6b968db263fcfc6... matches the stored copy
   Evidence:       app.log sha256 6752a569f2df08a9... matches the stored copy
   Evidence:       deploys.json sha256 bf111aca3e1c2391... matches the stored copy
   Evidence:       metrics.json sha256 68c412eaa2a99328... matches the stored copy
-  Next it planned: store evidence; search runbooks and approved lessons; check lessons against evidence; diagnose
+  Next step:      store evidence; search runbooks and approved lessons; check lessons against
+                  evidence; diagnose
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 8df268b6f7f0542d... chained to the previous decision
-  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message 0ec498832deb67ab571e7e1960f46831</pre></details><div class='id'>meko message 0ec498832deb67ab571e7e1960f46831</div></li><li class='triage-agent'><div class='meta'><b>#2</b> triage-agent
-          <i>recall</i><time>2026-12-17T02:28:57</time></div>
-          <div class='out'>context_search returned 5 runbook</div><div class='why'>Look for a runbook or an approved lesson before investigating from scratch.</div>
-          <div class='refs'><span class='c'>kb:8fb118fe</span><span class='c'>kb:31b0b1e7</span><span class='c'>kb:64539528</span><span class='c'>kb:e0a2e7de</span><span class='c'>kb:2cb41f93</span></div><details><summary>explain this decision</summary><pre>Decision #2 of INC-101: the triage agent looked up what the team already knows.
+  Integrity:      turn hash 7889a657951969e5... chained to the previous decision
+  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message 22e807548a0fec4cd5fc1ab05d6627b9</pre></details><div class='id'>meko message 22e807548a0fec4cd5fc1ab05d6627b9</div></li><li class='triage-agent'><div class='meta'><b>#2</b> triage-agent
+          <i>signals</i><time>2026-12-17T04:13:15</time></div>
+          <div class='out'>signals: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; the code detector agrees</div><div class='why'>Name what the evidence shows before searching, so lessons are matched on facts, not on wording. pool_timeouts_in_logs: &quot;pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5)&quot; logged at 14:08:51Z and again at 14:08:55Z, plus &quot;214 requests waiting for a connection&quot;; pool_saturated: metrics pool_active=5, pool_max=5; logs show active=5, max=5; db_healthy: db_cpu_percent=21, db_lock_waits=0; recent_deploy: checkout-api v2.14.0 deployed at 2026-12-02T14:02:00Z, about 8 minutes before the page at 14:09:30Z; pool_lowered_by_deploy: deploy config_diff DB_POOL_MAX: 50 -&gt; 5</div>
+          <div class='refs'><span class='h ok'>c6b968db26</span><span class='h ok'>6752a569f2</span><span class='h ok'>bf111aca3e</span><span class='h ok'>68c412eaa2</span></div><details><summary>explain this decision</summary><pre>Decision #2 of INC-101: the triage agent named the signals in the raw evidence.
 
-  It was given:   checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU under 50%, no lock waits), that deploy lowered a connection pool size,
-  It decided:     context_search returned 5 runbook
-  Because:        Look for a runbook or an approved lesson before investigating from scratch.
-  It relied on:
-    - runbook (kb:8fb118fe-7660-4d0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database itself look
-    - runbook (kb:31b0b1e7-9625-4d9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Verify  - 5xx rate under 0.5 percent for 10 minutes and pool wait p99 under
-    - runbook (kb:64539528-a7cf-4c4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size (DB_POOL_
-    - runbook (kb:e0a2e7de-084a-453): Document: slow-queries Section: Runbook: slow queries and lock contention &gt; Symptoms  - `db_cpu_high` alert: database CPU above 80 percent, rising `pg_stat_stat
-    - runbook (kb:2cb41f93-e15d-4b4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool size, rol
-  Next it planned: no approved lessons: investigate
-  Cost:           no model call; reasoner claude
-  Integrity:      turn hash 921b67e80648b101... chained to the previous decision
-  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message fc35dd3413d208296aa24c8e73ba95fa</pre></details><div class='id'>meko message fc35dd3413d208296aa24c8e73ba95fa</div></li><li class='triage-agent'><div class='meta'><b>#3</b> triage-agent
-          <i>rule_out</i><time>2026-12-17T02:29:03</time></div>
-          <div class='out'>cdn_edge_latency_p95: unrelated (Only the fra1 POP is slow and API traffic bypasses the CDN cache (R1), while the 5xx is fully explained by the DB_POOL_MAX 50→5 change with pool saturation; note R2&#x27;s &#x27;origin flat&#x27; shortcut does not apply since origin 5xx is up, so this rests on the single-POP and API-path evidence.); node_disk_used_percent: unrelated (log-shipper-3 is a log node that does not serve user traffic, so disk pressure there cannot cause user-facing 5xx.)</div><div class='why'>2 non-paging alerts fired near the page. Check each against its runbook before chasing it.</div>
-          <div class='refs'><span class='c'>kb:d89835fd</span><span class='c'>kb:dcbfccdd</span><span class='c'>kb:cb818232</span></div><details><summary>explain this decision</summary><pre>Decision #3 of INC-101: the triage agent checked the other alerts against their runbooks.
-
-  It was given:   non-paging alerts
-  It decided:     cdn_edge_latency_p95: unrelated (Only the fra1 POP is slow and API traffic bypasses the CDN cache (R1), while the 5xx is fully explained by the DB_POOL_MAX 50→5 change with pool saturation; note R2&#x27;s &#x27;origin flat&#x27; shortcut does not apply since origin 5xx is up, so this rests on the single-POP and AP
-  Because:        2 non-paging alerts fired near the page. Check each against its runbook before chasing it.
-  It relied on:
-    - runbook (kb:d89835fd-49b3-4a5): Document: cdn-latency Section: Runbook: CDN edge latency alerts &gt; Symptoms  - `cdn_edge_latency_p95` alert for one or two points of presence. - Usually affects 
-    - runbook (kb:dcbfccdd-b5e9-464): Document: cdn-latency Section: Runbook: CDN edge latency alerts &gt; Triage  - If only one POP is slow and origin error rate is flat, this is an edge issue, not a 
-    - runbook (kb:cb818232-634c-45f): Document: disk-pressure Section: Runbook: disk pressure on log nodes &gt; Triage  - Log nodes do not serve user traffic. Disk pressure there can delay logs but can
-  Next it planned: ignore alerts the runbooks rule out
-  Cost:           1609 model input tokens, 792 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash 50eace937bbc1f3a... chained to the previous decision
-  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message 84f4fd322e4f9744f201389e0486c4a1</pre></details><div class='id'>meko message 84f4fd322e4f9744f201389e0486c4a1</div></li><li class='triage-agent'><div class='meta'><b>#4</b> triage-agent
-          <i>diagnose</i><time>2026-12-17T02:29:05</time></div>
-          <div class='out'>The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causing pool acquisition timeouts that surface as 503/5xx errors while the database itself is healthy. (confidence 95%)</div><div class='why'>Signals: DB_POOL_MAX 50 to 5 in v2.14.0; pool_active equals pool_max (5/5); pool timeout errors in logs, 214 requests waiting; db CPU 21% and 0 lock waits; 5xx began ~7 min after deploy</div>
-          <div class='refs'><span class='c'>kb:8fb118fe</span><span class='c'>kb:64539528</span><span class='c'>kb:e0a2e7de</span><span class='c'>kb:2cb41f93</span><span class='c'>memory:2a85201d</span><span class='h ok'>c6b968db26</span><span class='h ok'>6752a569f2</span><span class='h ok'>bf111aca3e</span><span class='h ok'>68c412eaa2</span></div><details><summary>explain this decision</summary><pre>Decision #4 of INC-101: the triage agent named the most likely cause.
-
-  It was given:   evidence + detected signals + retrieved context
-  It decided:     The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causing pool acquisition timeouts that surface as 503/5xx errors while the database itself is healthy. (confidence 95%)
-  Because:        Signals: DB_POOL_MAX 50 to 5 in v2.14.0; pool_active equals pool_max (5/5); pool timeout errors in logs, 214 requests waiting; db CPU 21% and 0 lock waits; 5xx began ~7 min after deploy
-  It relied on:
-    - runbook (kb:8fb118fe-7660-4d0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database itself look
-    - runbook (kb:64539528-a7cf-4c4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size (DB_POOL_
-    - runbook (kb:e0a2e7de-084a-453): Document: slow-queries Section: Runbook: slow queries and lock contention &gt; Symptoms  - `db_cpu_high` alert: database CPU above 80 percent, rising `pg_stat_stat
-    - runbook (kb:2cb41f93-e15d-4b4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool size, rol
-    - shared memory (memory:2a85201d-51ac): INC-101 hypothesis (95%): The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causing pool acquisi
+  It was given:   raw evidence: alerts, logs, deploys, config audit, metrics, db activity
+  It decided:     signals: db_healthy, pool_lowered_by_deploy, pool_saturated,
+                  pool_timeouts_in_logs, recent_deploy; the code detector agrees
+  Because:        Name what the evidence shows before searching, so lessons are matched on facts,
+                  not on wording. pool_timeouts_in_logs: &quot;pool: timeout acquiring connection from
+                  pool (waited 5000ms, active=5, max=5)&quot; logged at 14:08:51Z and again at 14:08:55Z,
+                  plus &quot;214 requests waiting for a connection&quot;; pool_saturated: metrics
+                  pool_active=5, pool_max=5; logs show active=5, max=5; db_healthy:
+                  db_cpu_percent=21, db_lock_waits=0; recent_deploy: checkout-api v2.14.0 deployed
+                  at 2026-12-02T14:02:00Z, about 8 minutes
   Evidence:       artifact sha256 c6b968db263fcfc6... matches the stored copy
   Evidence:       artifact sha256 6752a569f2df08a9... matches the stored copy
   Evidence:       artifact sha256 bf111aca3e1c2391... matches the stored copy
   Evidence:       artifact sha256 68c412eaa2a99328... matches the stored copy
-  Next it planned: hand the hypothesis to remediation via shared memory
-  Cost:           1927 model input tokens, 257 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash 5ce06baf9d0dda63... chained to the previous decision
-  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message 3a935e8aa9813f3440cfd37b14e70058</pre></details><div class='id'>meko message 3a935e8aa9813f3440cfd37b14e70058</div></li><li class='remediation-agent'><div class='meta'><b>#5</b> remediation-agent
-          <i>recall</i><time>2026-12-17T02:29:06</time></div>
-          <div class='out'>read triage hypothesis memory:2a85201d + 2 runbook, 2 conversation</div><div class='why'>Remediation starts from what triage wrote to shared memory, not from a copy passed in code.</div>
-          <div class='refs'><span class='c'>memory:2a85201d</span><span class='c'>kb:64539528</span><span class='c'>kb:2cb41f93</span><span class='c'>msg:3a935e8a</span><span class='c'>msg:fc35dd34</span></div><details><summary>explain this decision</summary><pre>Decision #5 of INC-101: the remediation agent looked up what the team already knows.
+  Next step:      search runbooks and approved lessons
+  Signals:        db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs,
+                  recent_deploy
+  Cost:           1398 model input tokens, 319 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 44a5c00148c83d83... chained to the previous decision
+  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message 0b84af431a2760188f6fef668e7d3b19</pre></details><div class='id'>meko message 0b84af431a2760188f6fef668e7d3b19</div></li><li class='triage-agent'><div class='meta'><b>#3</b> triage-agent
+          <i>recall</i><time>2026-12-17T04:13:16</time></div>
+          <div class='out'>context_search returned 5 runbook</div><div class='why'>Look for a runbook or an approved lesson before investigating from scratch.</div>
+          <div class='refs'><span class='c'>kb:5b0b8ea1</span><span class='c'>kb:5c777d15</span><span class='c'>kb:f6e7d16a</span><span class='c'>kb:e2a3e7e5</span><span class='c'>kb:036945a4</span></div><details><summary>explain this decision</summary><pre>Decision #3 of INC-101: the triage agent looked up what the team already knows.
+
+  It was given:   checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from
+                  pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU under 50%,
+                  no lock waits), that deploy lowered a connection pool size, pool saturated (active
+                  connections at the maximum), repeated connection-pool timeouts in the logs, a
+                  deploy in the 30 minutes before the page
+  It decided:     context_search returned 5 runbook
+  Because:        Look for a runbook or an approved lesson before investigating from scratch.
+  It relied on:
+    - runbook (kb:5b0b8ea1-9617-44d): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database i...
+    - runbook (kb:5c777d15-db99-4a7): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Verify  - 5xx rate under 0.5 percent for 10 minutes and pool wait...
+    - runbook (kb:f6e7d16a-9501-4c0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size...
+    - runbook (kb:e2a3e7e5-07d0-40f): Document: slow-queries Section: Runbook: slow queries and lock contention &gt; Symptoms  - `db_cpu_high` alert: database CPU above 80 percent, rising `pg...
+    - runbook (kb:036945a4-6022-4c9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool...
+  Next step:      no approved lessons: investigate
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 8f59773ba0a4af07... chained to the previous decision
+  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message d5911a39bff54bb47ee56039124a7af8</pre></details><div class='id'>meko message d5911a39bff54bb47ee56039124a7af8</div></li><li class='triage-agent'><div class='meta'><b>#4</b> triage-agent
+          <i>rule_out</i><time>2026-12-17T04:13:23</time></div>
+          <div class='out'>cdn_edge_latency_p95: no runbook found (Only fra1 is slow, but the runbook only rules out a backend cause when origin error rate is flat, and origin 5xx is at 18.4%, so no runbook case covers this and it can&#x27;t be ruled out.); node_disk_used_percent: unrelated (log-shipper-3 is a log node that doesn&#x27;t serve user traffic, so disk pressure there can&#x27;t cause checkout-api 5xx.)</div><div class='why'>2 non-paging alerts fired near the page. Check each against its runbook before chasing it.</div>
+          <div class='refs'><span class='c'>kb:18248532</span><span class='c'>kb:9bd373ae</span><span class='c'>kb:69cc9bdd</span></div><details><summary>explain this decision</summary><pre>Decision #4 of INC-101: the triage agent checked the other alerts against their runbooks.
+
+  It was given:   non-paging alerts
+  It decided:     cdn_edge_latency_p95: no runbook found (Only fra1 is slow, but the runbook only
+                  rules out a backend cause when origin error rate is flat, and origin 5xx is at
+                  18.4%, so no runbook case covers this and it can&#x27;t be ruled out.);
+                  node_disk_used_percent: unrelated (log-shipper-3 is a log node that doesn&#x27;t serve
+                  user traffic, so disk pressure there can&#x27;t cause checkout-api 5xx.)
+  Because:        2 non-paging alerts fired near the page. Check each against its runbook before
+                  chasing it.
+  It relied on:
+    - runbook (kb:18248532-1be7-44c): Document: cdn-latency Section: Runbook: CDN edge latency alerts &gt; Symptoms  - `cdn_edge_latency_p95` alert for one or two points of presence. - Usuall...
+    - runbook (kb:9bd373ae-94c4-46e): Document: cdn-latency Section: Runbook: CDN edge latency alerts &gt; Triage  - If only one POP is slow and origin error rate is flat, this is an edge iss...
+    - runbook (kb:69cc9bdd-029b-45c): Document: disk-pressure Section: Runbook: disk pressure on log nodes &gt; Triage  - Log nodes do not serve user traffic. Disk pressure there can delay lo...
+  Next step:      ignore alerts the runbooks rule out
+  Cost:           1609 model input tokens, 859 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 0fd6c7c517bac34b... chained to the previous decision
+  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message 353d562a21dace3a36300240a4ab8c67</pre></details><div class='id'>meko message 353d562a21dace3a36300240a4ab8c67</div></li><li class='triage-agent'><div class='meta'><b>#5</b> triage-agent
+          <i>diagnose</i><time>2026-12-17T04:13:25</time></div>
+          <div class='out'>The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, max=5) and requests timed out acquiring connections, causing the 503/5xx spike while the DB stayed healthy. (confidence 96%)</div><div class='why'>Signals: DB_POOL_MAX 50 -&gt; 5 in v2.14.0 config diff; pool active=5/max=5 with 214 requests waiting; pool timeout errors in logs, pool wait p99 4800ms; DB healthy (CPU 21%, 0 lock waits); 5xx began minutes after the 14:02Z deploy</div>
+          <div class='refs'><span class='c'>kb:5b0b8ea1</span><span class='c'>kb:f6e7d16a</span><span class='c'>kb:e2a3e7e5</span><span class='c'>kb:036945a4</span><span class='c'>memory:8322d495</span><span class='h ok'>c6b968db26</span><span class='h ok'>6752a569f2</span><span class='h ok'>bf111aca3e</span><span class='h ok'>68c412eaa2</span></div><details><summary>explain this decision</summary><pre>Decision #5 of INC-101: the triage agent named the most likely cause.
+
+  It was given:   evidence + detected signals + retrieved context
+  It decided:     The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api
+                  pool saturated (active=5, max=5) and requests timed out acquiring connections,
+                  causing the 503/5xx spike while the DB stayed healthy. (confidence 96%)
+  Because:        Signals: DB_POOL_MAX 50 -&gt; 5 in v2.14.0 config diff; pool active=5/max=5 with 214
+                  requests waiting; pool timeout errors in logs, pool wait p99 4800ms; DB healthy
+                  (CPU 21%, 0 lock waits); 5xx began minutes after the 14:02Z deploy
+  It relied on:
+    - runbook (kb:5b0b8ea1-9617-44d): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database i...
+    - runbook (kb:f6e7d16a-9501-4c0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size...
+    - runbook (kb:e2a3e7e5-07d0-40f): Document: slow-queries Section: Runbook: slow queries and lock contention &gt; Symptoms  - `db_cpu_high` alert: database CPU above 80 percent, rising `pg...
+    - runbook (kb:036945a4-6022-4c9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool...
+    - shared memory (memory:8322d495-b268): INC-101 hypothesis (96%): The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, max=5) and requ...
+  Evidence:       artifact sha256 c6b968db263fcfc6... matches the stored copy
+  Evidence:       artifact sha256 6752a569f2df08a9... matches the stored copy
+  Evidence:       artifact sha256 bf111aca3e1c2391... matches the stored copy
+  Evidence:       artifact sha256 68c412eaa2a99328... matches the stored copy
+  Next step:      hand the hypothesis to remediation via shared memory
+  Cost:           1962 model input tokens, 285 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 4b71259008a09bab... chained to the previous decision
+  Meko record:    conversation ec577444924edebec0b0fbf6ddd35783, message a01e650426a28b54612a190c484027a2</pre></details><div class='id'>meko message a01e650426a28b54612a190c484027a2</div></li><li class='remediation-agent'><div class='meta'><b>#6</b> remediation-agent
+          <i>recall</i><time>2026-12-17T04:13:25</time></div>
+          <div class='out'>read triage hypothesis memory:8322d495 + 3 runbook, 3 conversation</div><div class='why'>Remediation starts from what triage wrote to shared memory, not from a copy passed in code.</div>
+          <div class='refs'><span class='c'>memory:8322d495</span><span class='c'>kb:036945a4</span><span class='c'>kb:f6e7d16a</span><span class='c'>kb:e549fc3a</span><span class='c'>msg:a01e6504</span><span class='c'>msg:d5911a39</span></div><details><summary>explain this decision</summary><pre>Decision #6 of INC-101: the remediation agent looked up what the team already knows.
 
   It was given:   memory_search incident=INC-101 kind=hypothesis
-  It decided:     read triage hypothesis memory:2a85201d + 2 runbook, 2 conversation
-  Because:        Remediation starts from what triage wrote to shared memory, not from a copy passed in code.
+  It decided:     read triage hypothesis memory:8322d495 + 3 runbook, 3 conversation
+  Because:        Remediation starts from what triage wrote to shared memory, not from a copy passed
+                  in code.
   It relied on:
-    - shared memory (memory:2a85201d-51ac): INC-101 hypothesis (95%): The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causing pool acquisi
-    - runbook (kb:64539528-a7cf-4c4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size (DB_POOL_
-    - runbook (kb:2cb41f93-e15d-4b4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool size, rol
-    - earlier agent step (msg:3a935e8aa9813f34): evidence + detected signals + retrieved context  The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) a
-    - earlier agent step (msg:fc35dd3413d20829): checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU under 50%,
-  Next it planned: plan options; ask on-call to approve; execute; verify
+    - shared memory (memory:8322d495-b268): INC-101 hypothesis (96%): The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, max=5) and requ...
+    - runbook (kb:036945a4-6022-4c9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool...
+    - runbook (kb:f6e7d16a-9501-4c0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size...
+    - runbook (kb:e549fc3a-b252-437): Document: config-drift Section: Runbook: manual config changes (config drift) &gt; Mitigation  - Revert the manual change with `configctl revert &lt;service...
+    - earlier agent step (msg:a01e650426a28b54): evidence + detected signals + retrieved context  The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (ac...
+    - earlier agent step (msg:d5911a39bff54bb4): checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU ...
+  Next step:      plan options; ask on-call to approve; execute; verify
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 9e49a42072b9b84e... chained to the previous decision
-  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 69b71e5b1bd58fc627249aa65976d09a</pre></details><div class='id'>meko message 69b71e5b1bd58fc627249aa65976d09a</div></li><li class='remediation-agent'><div class='meta'><b>#6</b> remediation-agent
-          <i>plan</i><time>2026-12-17T02:29:07</time></div>
-          <div class='out'>chosen: Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 (kubectl rollout undo deployment/checkout-api)</div><div class='why'>* Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50: Runbook [R2] says that if a deploy in the last 30 minutes changed the pool size, roll back that deploy first, and the evidence in [H0], [C4] and [C5] shows DB_POOL_MAX was lowered from 50 to 5 in v2.14.0 with the pool saturated and the database healthy.</div>
-          <div class='refs'><span class='c'>memory:2a85201d</span><span class='c'>kb:64539528</span><span class='c'>kb:2cb41f93</span><span class='c'>msg:3a935e8a</span><span class='c'>msg:fc35dd34</span></div><details><summary>explain this decision</summary><pre>Decision #6 of INC-101: the remediation agent chose a fix.
+  Integrity:      turn hash dc9f467657f7dc32... chained to the previous decision
+  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 003064231603fc37df73c7259cf21307</pre></details><div class='id'>meko message 003064231603fc37df73c7259cf21307</div></li><li class='remediation-agent'><div class='meta'><b>#7</b> remediation-agent
+          <i>plan</i><time>2026-12-17T04:13:29</time></div>
+          <div class='out'>chosen: Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 (kubectl rollout undo deployment/checkout-api); rejected: Raise DB_POOL_MAX back to 50 by hand on the running deployment (The runbook forbids raising the pool size by hand during an incident because it hides the real change and drifts from git (kb:036945a4).); rejected: Restart the checkout-api pods to drop leaked connections (This applies only when no deploy changed the pool, and here the deploy did, so a restart would not fix the lowered limit (kb:036945a4).); rejected: Revert a manual config change with configctl (This is the config-drift runbook, and the evidence shows a deploy-driven change from git (config diff in v2.14.0), not a manual change (kb:e549fc3a).)</div><div class='why'>* Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50: The runbook says to roll back first when a deploy in the last 30 minutes changed the pool size, and the config diff shows DB_POOL_MAX went from 50 to 5 in v2.14.0 (kb:036945a4, kb:f6e7d16a). | x Raise DB_POOL_MAX back to 50 by hand on the running deployment: The runbook forbids raising the pool size by hand during an incident because it hides the real change and drifts from git (kb:036945a4). | x Restart the checkout-api pods to drop leaked connections: This applies only when no deploy changed the pool, and here the deploy did, so a restart would not fix the lowered limit (kb:036945a4). | x Revert a manual config change with configctl: This is the config-drift runbook, and the evidence shows a deploy-driven change from git (config diff in v2.14.0), not a manual change (kb:e549fc3a).</div>
+          <div class='refs'><span class='c'>memory:8322d495</span><span class='c'>kb:036945a4</span><span class='c'>kb:f6e7d16a</span><span class='c'>kb:e549fc3a</span><span class='c'>msg:d5911a39</span></div><details><summary>explain this decision</summary><pre>Decision #7 of INC-101: the remediation agent chose a fix.
 
   It was given:   hypothesis + runbooks + approved lessons
-  It decided:     chosen: Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 (kubectl rollout undo deployment/checkout-api)
-  Because:        * Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50: Runbook [R2] says that if a deploy in the last 30 minutes changed the pool size, roll back that deploy first, and the evidence in [H0], [C4] and [C5] shows DB_POOL_MAX was lowered from 50 to 5 in v2.14.0 with the pool saturated and the database healthy.
+  It decided:     chosen: Roll back checkout-api from v2.14.0 to v2.13.2, which restores
+                  DB_POOL_MAX=50 (kubectl rollout undo deployment/checkout-api); rejected: Raise
+                  DB_POOL_MAX back to 50 by hand on the running deployment (The runbook forbids
+                  raising the pool size by hand during an incident because it hides the real change
+                  and drifts from git (kb:036945a4).); rejected: Restart the checkout-api pods to
+                  drop leaked connections (This applies only when no deploy changed the pool, and
+                  here the deploy did, so a restart would not fix the lowered limit (kb:036945a4).);
+                  rejected: Revert a manual config change with configctl (This is the config-drift
+                  runbook, and the evidence shows a deploy-driven change from git (config diff in
+                  v2.14.0), not a manual change (kb:e549fc3a).)
+  Because:        * Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50:
+                  The runbook says to roll back first when a deploy in the last 30 minutes changed
+                  the pool size, and the config diff shows DB_POOL_MAX went from 50 to 5 in v2.14.0
+                  (kb:036945a4, kb:f6e7d16a). | x Raise DB_POOL_MAX back to 50 by hand on the
+                  running deployment: The runbook forbids raising the pool size by hand during an
+                  incident because it hides the real change and drifts from git (kb:036945a4). | x
+                  Restart the checkou
   It relied on:
-    - shared memory (memory:2a85201d-51ac): INC-101 hypothesis (95%): The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causing pool acquisi
-    - runbook (kb:64539528-a7cf-4c4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size (DB_POOL_
-    - runbook (kb:2cb41f93-e15d-4b4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool size, rol
-    - earlier agent step (msg:3a935e8aa9813f34): evidence + detected signals + retrieved context  The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) a
-    - earlier agent step (msg:fc35dd3413d20829): checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU under 50%,
-  Next it planned: kubectl rollout undo deployment/checkout-api
+    - shared memory (memory:8322d495-b268): INC-101 hypothesis (96%): The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, max=5) and requ...
+    - runbook (kb:036945a4-6022-4c9): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Mitigation  - If a deploy in the last 30 minutes changed the pool...
+    - runbook (kb:f6e7d16a-9501-4c0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size...
+    - runbook (kb:e549fc3a-b252-437): Document: config-drift Section: Runbook: manual config changes (config drift) &gt; Mitigation  - Revert the manual change with `configctl revert &lt;service...
+    - earlier agent step (msg:d5911a39bff54bb4): checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU ...
+  Next step:      kubectl rollout undo deployment/checkout-api
   Human sign-off: APPROVED by on-call engineer (--yes)
-  Cost:           1559 model input tokens, 221 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash bbb2557315bc9719... chained to the previous decision
-  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 23d482b75e7db8e3d0ba46f4caa4d1e2</pre></details><div class='id'>meko message 23d482b75e7db8e3d0ba46f4caa4d1e2</div></li><li class='remediation-agent'><div class='meta'><b>#7</b> remediation-agent
-          <i>approval</i><time>2026-12-17T02:29:07</time></div>
+  Cost:           1859 model input tokens, 509 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 2c975c015127f05a... chained to the previous decision
+  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message c0f760d4fae8c3c321612a8e1523afdd</pre></details><div class='id'>meko message c0f760d4fae8c3c321612a8e1523afdd</div></li><li class='remediation-agent'><div class='meta'><b>#8</b> remediation-agent
+          <i>approval</i><time>2026-12-17T04:13:29</time></div>
           <div class='out'>APPROVED by on-call engineer (--yes)</div><div class='why'>Change policy: production changes during an incident need on-call approval.</div>
-          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #7 of INC-101: the remediation agent asked a human to approve the change.
+          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #8 of INC-101: the remediation agent asked a human to approve the change.
 
   It was given:   request approval: kubectl rollout undo deployment/checkout-api
   It decided:     APPROVED by on-call engineer (--yes)
   Because:        Change policy: production changes during an incident need on-call approval.
-  Next it planned: execute
+  Next step:      execute
   Human sign-off: APPROVED by on-call engineer (--yes)
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 1d1150f74e5e945d... chained to the previous decision
-  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 57d2c5152773cbc86988f99150ee4c1e</pre></details><div class='id'>meko message 57d2c5152773cbc86988f99150ee4c1e</div></li><li class='remediation-agent'><div class='meta'><b>#8</b> remediation-agent
-          <i>execute</i><time>2026-12-17T02:29:07</time></div>
+  Integrity:      turn hash 41da49710bb80fc0... chained to the previous decision
+  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 28757a8ac0704381ff740c97203e3959</pre></details><div class='id'>meko message 28757a8ac0704381ff740c97203e3959</div></li><li class='remediation-agent'><div class='meta'><b>#9</b> remediation-agent
+          <i>execute</i><time>2026-12-17T04:13:29</time></div>
           <div class='out'>Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 (simulated)</div><div class='why'>Smallest reversible change that addresses the cause.</div>
-          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #8 of INC-101: the remediation agent applied the fix.
+          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #9 of INC-101: the remediation agent applied the fix.
 
   It was given:   kubectl rollout undo deployment/checkout-api
-  It decided:     Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 (simulated)
+  It decided:     Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50
+                  (simulated)
   Because:        Smallest reversible change that addresses the cause.
-  Next it planned: verify for 10 minutes
+  Next step:      verify for 10 minutes
   Human sign-off: APPROVED by on-call engineer (--yes)
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash ebc5c9630624bb06... chained to the previous decision
-  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 5fca3e34794cd0c515842db62d45cc2d</pre></details><div class='id'>meko message 5fca3e34794cd0c515842db62d45cc2d</div></li><li class='remediation-agent'><div class='meta'><b>#9</b> remediation-agent
-          <i>verify</i><time>2026-12-17T02:29:07</time></div>
+  Integrity:      turn hash 3b6c66cba565a99b... chained to the previous decision
+  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message ba7e2b66b9ef8306b6f6503994f76fca</pre></details><div class='id'>meko message ba7e2b66b9ef8306b6f6503994f76fca</div></li><li class='remediation-agent'><div class='meta'><b>#10</b> remediation-agent
+          <i>verify</i><time>2026-12-17T04:13:29</time></div>
           <div class='out'>5xx 0.2%, pool wait p99 12 ms -&gt; mitigated</div><div class='why'>Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.</div>
-          <div class='refs'><span class='h ok'>7eaa00c7b0</span></div><details><summary>explain this decision</summary><pre>Decision #9 of INC-101: the remediation agent checked that the fix worked.
+          <div class='refs'><span class='h ok'>7eaa00c7b0</span></div><details><summary>explain this decision</summary><pre>Decision #10 of INC-101: the remediation agent checked that the fix worked.
 
   It was given:   metrics after the fix
   It decided:     5xx 0.2%, pool wait p99 12 ms -&gt; mitigated
   Because:        Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.
   Evidence:       metrics-after.json sha256 7eaa00c7b0785046... matches the stored copy
-  Next it planned: hand off to postmortem
+  Next step:      hand off to postmortem
   Human sign-off: APPROVED by on-call engineer (--yes)
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 5aae05d52a433708... chained to the previous decision
-  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message e58879dfc0d2cda56820d1ba90b69c97</pre></details><div class='id'>meko message e58879dfc0d2cda56820d1ba90b69c97</div></li><li class='postmortem-agent'><div class='meta'><b>#10</b> postmortem-agent
-          <i>recall</i><time>2026-12-17T02:29:07</time></div>
+  Integrity:      turn hash 8b77f449e74df7e7... chained to the previous decision
+  Meko record:    conversation 27b90c2eaf84dcedada8e7c6bcb40b26, message 57135e2adb5c938aff942e341d9745b0</pre></details><div class='id'>meko message 57135e2adb5c938aff942e341d9745b0</div></li><li class='postmortem-agent'><div class='meta'><b>#11</b> postmortem-agent
+          <i>recall</i><time>2026-12-17T04:13:29</time></div>
           <div class='out'>read 2 shared memories from remediation, triage</div><div class='why'>The postmortem is written from what the agents recorded, not from anyone&#x27;s recollection.</div>
-          <div class='refs'><span class='c'>memory:2a85201d</span><span class='c'>memory:3ede5e8e</span></div><details><summary>explain this decision</summary><pre>Decision #10 of INC-101: the postmortem agent looked up what the team already knows.
+          <div class='refs'><span class='c'>memory:f9ce7a70</span><span class='c'>memory:8322d495</span></div><details><summary>explain this decision</summary><pre>Decision #11 of INC-101: the postmortem agent looked up what the team already knows.
 
   It was given:   memory_search incident=INC-101
   It decided:     read 2 shared memories from remediation, triage
-  Because:        The postmortem is written from what the agents recorded, not from anyone&#x27;s recollection.
+  Because:        The postmortem is written from what the agents recorded, not from anyone&#x27;s
+                  recollection.
   It relied on:
-    - shared memory (memory:2a85201d-51ac): 
-    - shared memory (memory:3ede5e8e-3d00): 
-  Next it planned: write postmortem; propose lessons for human review
+    - shared memory (memory:f9ce7a70-4251): ...
+    - shared memory (memory:8322d495-b268): ...
+  Next step:      write postmortem; propose lessons for human review
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 38097e5e537ad59c... chained to the previous decision
-  Meko record:    conversation b6c706c4110f310a1da44b9e88b45390, message 1a65e89b478f32671633581a66517a34</pre></details><div class='id'>meko message 1a65e89b478f32671633581a66517a34</div></li><li class='postmortem-agent'><div class='meta'><b>#11</b> postmortem-agent
-          <i>write</i><time>2026-12-17T02:29:11</time></div>
-          <div class='out'>postmortem artifact faa6e4ba6314</div><div class='why'>Blameless postmortem with every claim linked to a Meko message or evidence hash.</div>
-          <div class='refs'><span class='h ok'>faa6e4ba63</span></div><details><summary>explain this decision</summary><pre>Decision #11 of INC-101: the postmortem agent wrote the postmortem.
+  Integrity:      turn hash 4b9eab4addd59da2... chained to the previous decision
+  Meko record:    conversation b6c706c4110f310a1da44b9e88b45390, message af093147b2226d717d3ee4fd0f7655df</pre></details><div class='id'>meko message af093147b2226d717d3ee4fd0f7655df</div></li><li class='postmortem-agent'><div class='meta'><b>#12</b> postmortem-agent
+          <i>write</i><time>2026-12-17T04:13:32</time></div>
+          <div class='out'>postmortem artifact f50b1e491171</div><div class='why'>Blameless postmortem with every claim linked to a Meko message or evidence hash.</div>
+          <div class='refs'><span class='h ok'>f50b1e4911</span></div><details><summary>explain this decision</summary><pre>Decision #12 of INC-101: the postmortem agent wrote the postmortem.
 
   It was given:   shared memories + decision log
-  It decided:     postmortem artifact faa6e4ba6314
+  It decided:     postmortem artifact f50b1e491171
   Because:        Blameless postmortem with every claim linked to a Meko message or evidence hash.
-  Evidence:       artifact sha256 faa6e4ba63148195... matches the stored copy
-  Next it planned: propose lessons
-  Cost:           1003 model input tokens, 486 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash e7a3e37ca093e482... chained to the previous decision
-  Meko record:    conversation b6c706c4110f310a1da44b9e88b45390, message c8a5a4d2e8825285000d2a257cc1df5b</pre></details><div class='id'>meko message c8a5a4d2e8825285000d2a257cc1df5b</div></li><li class='postmortem-agent'><div class='meta'><b>#12</b> postmortem-agent
-          <i>propose_learnings</i><time>2026-12-17T02:29:11</time></div>
-          <div class='out'>proposed 2 lessons: 414e54b8, 59c02ed4</div><div class='why'>Agents propose, humans approve. Only approved lessons become shared team knowledge.</div>
-          <div class='refs'><span class='c'>memory:414e54b8</span><span class='c'>memory:59c02ed4</span></div><details><summary>explain this decision</summary><pre>Decision #12 of INC-101: the postmortem agent proposed lessons for the team.
+  Evidence:       artifact sha256 f50b1e491171504d... matches the stored copy
+  Next step:      propose lessons
+  Cost:           1036 model input tokens, 418 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 349caf422be913bc... chained to the previous decision
+  Meko record:    conversation b6c706c4110f310a1da44b9e88b45390, message 3788079e02746d3ea0a4a0eeeb77c437</pre></details><div class='id'>meko message 3788079e02746d3ea0a4a0eeeb77c437</div></li><li class='postmortem-agent'><div class='meta'><b>#13</b> postmortem-agent
+          <i>propose_learnings</i><time>2026-12-17T04:13:32</time></div>
+          <div class='out'>proposed 2 lessons: be2e417e, bc67e068</div><div class='why'>Agents propose, humans approve. Only approved lessons become shared team knowledge.</div>
+          <div class='refs'><span class='c'>memory:be2e417e</span><span class='c'>memory:bc67e068</span></div><details><summary>explain this decision</summary><pre>Decision #13 of INC-101: the postmortem agent proposed lessons for the team.
 
   It was given:   postmortem
-  It decided:     proposed 2 lessons: 414e54b8, 59c02ed4
-  Because:        Agents propose, humans approve. Only approved lessons become shared team knowledge.
+  It decided:     proposed 2 lessons: be2e417e, bc67e068
+  Because:        Agents propose, humans approve. Only approved lessons become shared team
+                  knowledge.
   It relied on:
-    - shared memory (memory:414e54b8-f542): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-    - shared memory (memory:59c02ed4-866b): Guardrail: add a deploy-time config diff check that flags or blocks large reductions to resource limits such as DB_POOL_MAX (e.g. 50 to 5), and alert on pool_ac
-  Next it planned: wait for human review
+    - shared memory (memory:be2e417e-ec58): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+    - shared memory (memory:bc67e068-6597): Guardrail: add a deploy-time config diff check or review gate that flags DB_POOL_MAX reductions (e.g. 50 -&gt; 5), and alert on pool saturation/wait p99 ...
+  Next step:      wait for human review
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 150495cb0fe6fcce... chained to the previous decision
-  Meko record:    conversation b6c706c4110f310a1da44b9e88b45390, message 3571d359a4b6b00af01fb72c1d8ea6ed</pre></details><div class='id'>meko message 3571d359a4b6b00af01fb72c1d8ea6ed</div></li><li class='oncall-human'><div class='meta'><b>#13</b> oncall-human
-          <i>approve_learnings</i><time>2026-12-17T02:29:11</time></div>
+  Integrity:      turn hash bf08dba79537c9c7... chained to the previous decision
+  Meko record:    conversation b6c706c4110f310a1da44b9e88b45390, message 47fdbeedff421fa3db91c0c58808bd65</pre></details><div class='id'>meko message 47fdbeedff421fa3db91c0c58808bd65</div></li><li class='oncall-human'><div class='meta'><b>#14</b> oncall-human
+          <i>approve_learnings</i><time>2026-12-17T04:13:32</time></div>
           <div class='out'>approved and promoted 2 to collective memory; rejected 0</div><div class='why'>Reviewed each lesson against the postmortem and its evidence. Approved lessons are shared with every agent.</div>
-          <div class='refs'><span class='c'>learning:414e54b8</span><span class='c'>learning:59c02ed4</span></div><details><summary>explain this decision</summary><pre>Decision #13 of INC-101: a human (on-call) approved the proposed lessons as team knowledge.
+          <div class='refs'><span class='c'>learning:bc67e068</span><span class='c'>learning:be2e417e</span></div><details><summary>explain this decision</summary><pre>Decision #14 of INC-101: a human (on-call) approved the proposed lessons as team knowledge.
 
   It was given:   review 2 proposed lessons from INC-101
   It decided:     approved and promoted 2 to collective memory; rejected 0
-  Because:        Reviewed each lesson against the postmortem and its evidence. Approved lessons are shared with every agent.
+  Because:        Reviewed each lesson against the postmortem and its evidence. Approved lessons are
+                  shared with every agent.
   It relied on:
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-    - approved team lesson (learning:59c02ed4-86): Guardrail: add a deploy-time config diff check that flags or blocks large reductions to resource limits such as DB_POOL_MAX (e.g. 50 to 5), and alert on pool_ac
-  Next it planned: share with every agent
+    - approved team lesson (learning:bc67e068-65): Guardrail: add a deploy-time config diff check or review gate that flags DB_POOL_MAX reductions (e.g. 50 -&gt; 5), and alert on pool saturation/wait p99 ...
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+  Next step:      share with every agent
   Reviewer:       on-call engineer (demo auto-approve)
   Cost:           no model call; reasoner human
-  Integrity:      turn hash 6619545051e794ae... chained to the previous decision
-  Meko record:    conversation 1f5d8972a916de6eeec87a41ee345efe, message 63ef03f590673047fec3226c8b9ffe01</pre></details><div class='id'>meko message 63ef03f590673047fec3226c8b9ffe01</div></li></ol>
+  Integrity:      turn hash 5df91f11aa2a1554... chained to the previous decision
+  Meko record:    conversation 1f5d8972a916de6eeec87a41ee345efe, message b3d5a9db2509797cd35b5c51df3bcb4a</pre></details><div class='id'>meko message b3d5a9db2509797cd35b5c51df3bcb4a</div></li></ol>

@@ -5,179 +5,251 @@ li{margin:0 0 14px 0;padding:10px 16px;position:relative} li:before{content:'';p
 li.triage-agent:before{background:#2dd4bf} li.remediation-agent:before{background:#fbbf24} li.postmortem-agent:before{background:#c084fc} li.oncall-human:before{background:#4ade80}
 .meta{color:#9aa4b2;font-size:13px} .meta i{color:#e6e6e6;font-style:normal;margin-left:6px} time{float:right}
 .out{margin:4px 0;font-weight:500} .why{color:#b8c0cc;font-size:14px} .refs span{display:inline-block;font:12px ui-monospace,monospace;margin:6px 6px 0 0;padding:1px 6px;border-radius:4px;background:#1b2130}
-details{margin-top:8px} summary{cursor:pointer;color:#7dd3fc;font-size:13px} pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6} .h.ok{color:#4ade80} .h.bad{color:#f87171} .id{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px} .lc{font-size:13.5px;margin-top:6px;padding:4px 8px;border-radius:4px} .lc.yes{background:#12301f;color:#86efac} .lc.no{background:#3a1717;color:#fca5a5}</style>
-<h1>INC-102: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. 12 decisions.
-Evidence re-hashed: 6/6 verified. Decision hash chain: 12/12 intact.</p><ol><li class='triage-agent'><div class='meta'><b>#1</b> triage-agent
-          <i>observe</i><time>2026-12-17T02:29:11</time></div>
+details{margin-top:8px} summary{cursor:pointer;color:#7dd3fc;font-size:13px} pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#151a23;padding:12px;border-radius:6px;color:#d6dde6} .h.ok{color:#4ade80} .h.bad{color:#f87171} .id{font:11px ui-monospace,monospace;color:#5b6573;margin-top:4px} .lc{font-size:13.5px;margin-top:6px;padding:4px 8px;border-radius:4px} .lc.yes{background:#12301f;color:#86efac} .lc.no{background:#3a1717;color:#fca5a5}
+h2{font-weight:600;margin-top:36px} ul.tr{padding-left:18px} ol.v{font:13px/1.6 ui-monospace,monospace;color:#c8d0da;padding-left:22px}</style>
+<h1>INC-102: decision log</h1><p class=sub>Rebuilt from Meko conversations by a separate process. 14 decisions.
+Evidence re-hashed: 6/6 verified. Decision hash chain: 14/14 intact.</p><ol><li class='triage-agent'><div class='meta'><b>#1</b> triage-agent
+          <i>observe</i><time>2026-12-17T04:13:32</time></div>
           <div class='out'>stored 4 evidence artifacts: alerts.json=a36081fe3f, app.log=a61a86f3ee, deploys.json=8e08374c95, metrics.json=fd07c983fd</div><div class='why'>Keep the raw evidence before any model call, so every later decision can be checked against it.</div>
           <div class='refs'><span class='h ok'>a36081fe3f</span><span class='h ok'>a61a86f3ee</span><span class='h ok'>8e08374c95</span><span class='h ok'>fd07c983fd</span></div><details><summary>explain this decision</summary><pre>Decision #1 of INC-102: the triage agent saved the raw evidence.
 
   It was given:   page: payments-api timeouts and 5xx
-  It decided:     stored 4 evidence artifacts: alerts.json=a36081fe3f, app.log=a61a86f3ee, deploys.json=8e08374c95, metrics.json=fd07c983fd
-  Because:        Keep the raw evidence before any model call, so every later decision can be checked against it.
+  It decided:     stored 4 evidence artifacts: alerts.json=a36081fe3f, app.log=a61a86f3ee,
+                  deploys.json=8e08374c95, metrics.json=fd07c983fd
+  Because:        Keep the raw evidence before any model call, so every later decision can be
+                  checked against it.
   Evidence:       alerts.json sha256 a36081fe3fb418f3... matches the stored copy
   Evidence:       app.log sha256 a61a86f3ee91fca0... matches the stored copy
   Evidence:       deploys.json sha256 8e08374c95a07052... matches the stored copy
   Evidence:       metrics.json sha256 fd07c983fd417b34... matches the stored copy
-  Next it planned: store evidence; search runbooks and approved lessons; check lessons against evidence; diagnose
+  Next step:      store evidence; search runbooks and approved lessons; check lessons against
+                  evidence; diagnose
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash e5c591a00cef7168... chained to the previous decision
-  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 2c60c04a9d716f72ce41b05284f7b0e6</pre></details><div class='id'>meko message 2c60c04a9d716f72ce41b05284f7b0e6</div></li><li class='triage-agent'><div class='meta'><b>#2</b> triage-agent
-          <i>recall</i><time>2026-12-17T02:29:11</time></div>
-          <div class='out'>context_search returned 4 runbook, 2 memory, 1 conversation, 1 learning</div><div class='why'>Look for a runbook or an approved lesson before investigating from scratch.</div>
-          <div class='refs'><span class='c'>kb:8fb118fe</span><span class='c'>memory:3ede5e8e</span><span class='c'>memory:2a85201d</span><span class='c'>msg:fc35dd34</span><span class='c'>learning:414e54b8</span><span class='c'>kb:64539528</span></div><details><summary>explain this decision</summary><pre>Decision #2 of INC-102: the triage agent looked up what the team already knows.
+  Integrity:      turn hash b33a39603d40f980... chained to the previous decision
+  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 5936e9647c59241b34e213a81dc0a63e</pre></details><div class='id'>meko message 5936e9647c59241b34e213a81dc0a63e</div></li><li class='triage-agent'><div class='meta'><b>#2</b> triage-agent
+          <i>signals</i><time>2026-12-17T04:13:35</time></div>
+          <div class='out'>signals: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; the code detector agrees</div><div class='why'>Name what the evidence shows before searching, so lessons are matched on facts, not on wording. pool_timeouts_in_logs: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=4, active=4, idle=0, waiting=97) (repeated at 09:38:12Z and 09:38:20Z); pool_saturated: pool_active: 4, pool_max: 4 (logs: total=4, active=4, idle=0); db_healthy: db_cpu_percent: 34, db_lock_waits: 0; recent_deploy: payments-api v3.2.0 deployed at 2026-12-09T09:33:00Z, about 6.7 minutes before the page at 09:39:40Z; pool_lowered_by_deploy: config_diff spring.datasource.hikari.maximumPoolSize: 40 -&gt; 4 in deploy v3.2.0</div>
+          <div class='refs'><span class='h ok'>a36081fe3f</span><span class='h ok'>a61a86f3ee</span><span class='h ok'>8e08374c95</span><span class='h ok'>fd07c983fd</span></div><details><summary>explain this decision</summary><pre>Decision #2 of INC-102: the triage agent named the signals in the raw evidence.
 
-  It was given:   payments-api http_5xx_rate 11.7%. Log: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=4, active=4, idle=0, waiting=97) | Pattern: database healthy (CPU under 50%, no lock waits), that 
-  It decided:     context_search returned 4 runbook, 2 memory, 1 conversation, 1 learning
-  Because:        Look for a runbook or an approved lesson before investigating from scratch.
-  It relied on:
-    - runbook (kb:8fb118fe-7660-4d0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database itself look
-    - shared memory (memory:3ede5e8e-3d00): (remediation-agent) INC-101 outcome: Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 fixed it. 5xx 18.4% -&gt; 0.2%. Approved by on-c
-    - shared memory (memory:2a85201d-51ac): (triage-agent) INC-101 hypothesis (95%): The v2.14.0 deploy at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the connection pool (active=5/max=5) and causi
-    - earlier agent step (msg:fc35dd3413d20829): checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU under 50%,
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-    - runbook (kb:64539528-a7cf-4c4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size (DB_POOL_
-  Next it planned: check each approved lesson against the evidence
-  Cost:           no model call; reasoner claude
-  Integrity:      turn hash 109ff005274d4e1c... chained to the previous decision
-  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 2c9931290627eb5de0f985068fb1ca42</pre></details><div class='id'>meko message 2c9931290627eb5de0f985068fb1ca42</div></li><li class='triage-agent'><div class='meta'><b>#3</b> triage-agent
-          <i>match_lessons</i><time>2026-12-17T02:29:13</time></div>
-          <div class='out'>lesson learning:414e54b8 matches this incident; learning:414e54b8 ACCEPTED: All five signature signals agree: db_healthy (db_cpu 34%, 0 lock waits), pool_lowered_by_deploy (maximumPoolSize 40-&gt;4 in v3.2.0), pool_saturated (active=4, max=4), pool_timeouts_in_logs (HikariPool &#x27;Connection is not available&#x27; errors), and recent_deploy (v3.2.0 deployed 8 minutes before the 5xx onset).</div><div class='why'>A lesson is reused only when every part of its pattern is present. A near-miss is rejected and the reason is recorded.</div><div class='lc yes'>ACCEPTED learning:414e54b8-f5: All five signature signals agree: db_healthy (db_cpu 34%, 0 lock waits), pool_lowered_by_deploy (maximumPoolSize 40-&gt;4 in v3.2.0), pool_saturated (active=4, max=4), pool_timeouts_in_logs (HikariPool &#x27;Connection is not available&#x27; errors), and recent_deploy (v3.2.0 deployed 8 minutes before the 5xx onset).</div>
-          <div class='refs'><span class='c'>learning:414e54b8</span></div><details><summary>explain this decision</summary><pre>Decision #3 of INC-102: the triage agent checked each approved team lesson against the evidence.
-
-  It was given:   1 approved lessons + detected signals: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
-  It decided:     lesson learning:414e54b8 matches this incident; learning:414e54b8 ACCEPTED: All five signature signals agree: db_healthy (db_cpu 34%, 0 lock waits), pool_lowere
-  Because:        A lesson is reused only when every part of its pattern is present. A near-miss is rejected and the reason is recorded.
-  It relied on:
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-  Lesson check:   learning:414e54b8-f5 ACCEPTED: All five signature signals agree: db_healthy (db_cpu 34%, 0 lock waits), pool_lowered_by_deploy (maximumPoolSize 40-&gt;4 in v3.2.0), pool_saturated (active=4, max=4), pool_timeouts_in_logs (HikariPool &#x27;Connection is not available&#x27; errors), and recent_deploy (v3.2.0 deployed 8 minutes before the 5xx onset).
-  Next it planned: diagnose with the matched lesson
-  Cost:           1316 model input tokens, 176 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash 5243ddbb2c6d630c... chained to the previous decision
-  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 5ed2dba56f86f58065f4d415934616a5</pre></details><div class='id'>meko message 5ed2dba56f86f58065f4d415934616a5</div></li><li class='triage-agent'><div class='meta'><b>#4</b> triage-agent
-          <i>diagnose</i><time>2026-12-17T02:29:15</time></div>
-          <div class='out'>Deploy v3.2.0 cut spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool and causing connection acquisition timeouts and 5xx errors on payments-api while the database remains healthy. (confidence 96%)</div><div class='why'>Signals: maximumPoolSize 40 to 4 in v3.2.0 deploy; pool active=4/max=4 with 97+ waiting; Hikari connection timeout and SQLTransientConnectionException in logs; DB healthy: CPU 34%, 0 lock waits; 5xx began ~6 min after deploy</div>
-          <div class='refs'><span class='c'>learning:414e54b8</span><span class='c'>kb:8fb118fe</span><span class='c'>kb:64539528</span><span class='c'>memory:9bebfef9</span><span class='h ok'>a36081fe3f</span><span class='h ok'>a61a86f3ee</span><span class='h ok'>8e08374c95</span><span class='h ok'>fd07c983fd</span></div><details><summary>explain this decision</summary><pre>Decision #4 of INC-102: the triage agent named the most likely cause.
-
-  It was given:   evidence + detected signals + retrieved context
-  It decided:     Deploy v3.2.0 cut spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool and causing connection acquisition timeouts and 5xx errors on payments-api while the database remains healthy. (confidence 96%)
-  Because:        Signals: maximumPoolSize 40 to 4 in v3.2.0 deploy; pool active=4/max=4 with 97+ waiting; Hikari connection timeout and SQLTransientConnectionException in logs; DB healthy: CPU 34%, 0 lock waits; 5xx began ~6 min after deploy
-  It relied on:
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-    - runbook (kb:8fb118fe-7660-4d0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database itself look
-    - runbook (kb:64539528-a7cf-4c4): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size (DB_POOL_
-    - shared memory (memory:9bebfef9-4a8c): INC-102 hypothesis (96%): Deploy v3.2.0 cut spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool and causing connection acquisiti
+  It was given:   raw evidence: alerts, logs, deploys, config audit, metrics, db activity
+  It decided:     signals: db_healthy, pool_lowered_by_deploy, pool_saturated,
+                  pool_timeouts_in_logs, recent_deploy; the code detector agrees
+  Because:        Name what the evidence shows before searching, so lessons are matched on facts,
+                  not on wording. pool_timeouts_in_logs: HikariPool-1 - Connection is not available,
+                  request timed out after 30000ms (total=4, active=4, idle=0, waiting=97) (repeated
+                  at 09:38:12Z and 09:38:20Z); pool_saturated: pool_active: 4, pool_max: 4 (logs:
+                  total=4, active=4, idle=0); db_healthy: db_cpu_percent: 34, db_lock_waits: 0;
+                  recent_deploy: payments-api v3.2.0 deployed at 2026-12-09T09:33:00Z, about 6.7
+                  minutes before the
   Evidence:       artifact sha256 a36081fe3fb418f3... matches the stored copy
   Evidence:       artifact sha256 a61a86f3ee91fca0... matches the stored copy
   Evidence:       artifact sha256 8e08374c95a07052... matches the stored copy
   Evidence:       artifact sha256 fd07c983fd417b34... matches the stored copy
-  Next it planned: hand the hypothesis to remediation via shared memory
-  Cost:           1600 model input tokens, 260 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash e401e2186d9bc976... chained to the previous decision
-  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 6fc8655ed0133f1a4fc1a86b4a934ba6</pre></details><div class='id'>meko message 6fc8655ed0133f1a4fc1a86b4a934ba6</div></li><li class='remediation-agent'><div class='meta'><b>#5</b> remediation-agent
-          <i>recall</i><time>2026-12-17T02:29:15</time></div>
-          <div class='out'>read triage hypothesis memory:9bebfef9 + 1 learning</div><div class='why'>Remediation starts from what triage wrote to shared memory, not from a copy passed in code.</div>
-          <div class='refs'><span class='c'>memory:9bebfef9</span><span class='c'>learning:414e54b8</span></div><details><summary>explain this decision</summary><pre>Decision #5 of INC-102: the remediation agent looked up what the team already knows.
+  Next step:      search runbooks and approved lessons
+  Signals:        db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs,
+                  recent_deploy
+  Cost:           1224 model input tokens, 347 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash fc2c9902f4894e56... chained to the previous decision
+  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 01caa71da4aa2c96f66fca6984f1edc7</pre></details><div class='id'>meko message 01caa71da4aa2c96f66fca6984f1edc7</div></li><li class='triage-agent'><div class='meta'><b>#3</b> triage-agent
+          <i>recall</i><time>2026-12-17T04:13:35</time></div>
+          <div class='out'>context_search returned 4 runbook, 2 memory, 1 conversation, 1 learning</div><div class='why'>Look for a runbook or an approved lesson before investigating from scratch.</div>
+          <div class='refs'><span class='c'>kb:5b0b8ea1</span><span class='c'>memory:f9ce7a70</span><span class='c'>memory:8322d495</span><span class='c'>msg:d5911a39</span><span class='c'>learning:be2e417e</span><span class='c'>kb:f6e7d16a</span></div><details><summary>explain this decision</summary><pre>Decision #3 of INC-102: the triage agent looked up what the team already knows.
+
+  It was given:   payments-api http_5xx_rate 11.7%. Log: HikariPool-1 - Connection is not available,
+                  request timed out after 30000ms (total=4, active=4, idle=0, waiting=97) | Pattern:
+                  database healthy (CPU under 50%, no lock waits), that deploy lowered a connection
+                  pool size, pool saturated (active connections at the maximum), repeated
+                  connection-pool timeouts in the logs, a deploy in the 30 minutes before the page
+  It decided:     context_search returned 4 runbook, 2 memory, 1 conversation, 1 learning
+  Because:        Look for a runbook or an approved lesson before investigating from scratch.
+  It relied on:
+    - runbook (kb:5b0b8ea1-9617-44d): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database i...
+    - shared memory (memory:f9ce7a70-4251): (remediation-agent) INC-101 outcome: Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50 fixed it. 5xx 18.4% -&gt; 0.2%. Approv...
+    - shared memory (memory:8322d495-b268): (triage-agent) INC-101 hypothesis (96%): The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, ...
+    - earlier agent step (msg:d5911a39bff54bb4): checkout-api http_5xx_rate 18.4%. Log: pool: timeout acquiring connection from pool (waited 5000ms, active=5, max=5) | Pattern: database healthy (CPU ...
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+    - runbook (kb:f6e7d16a-9501-4c0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size...
+  Next step:      check each approved lesson against the evidence
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 525d3b78b5e716bd... chained to the previous decision
+  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 8d74f2f7534c3bcd3b27d963441ea535</pre></details><div class='id'>meko message 8d74f2f7534c3bcd3b27d963441ea535</div></li><li class='triage-agent'><div class='meta'><b>#4</b> triage-agent
+          <i>match_lessons</i><time>2026-12-17T04:13:37</time></div>
+          <div class='out'>lesson learning:be2e417e matches this incident; learning:be2e417e ACCEPTED: Every signal in learning:be2e417e&#x27;s signature is present: 5xx spiked 8 minutes after the v3.2.0 deploy, Hikari logs show &#x27;Connection is not available&#x27; timeouts with active=4/max=4, the DB is healthy (34% CPU, 0 lock waits), and the config diff lowered maximumPoolSize from 40 to 4. The only difference is cosmetic: the key is spring.datasource.hikari.maximumPoolSize rather than DB_POOL_MAX, and the log wording differs slightly from &#x27;timeout acquiring connection from pool&#x27;.</div><div class='why'>A lesson is reused only when every part of its pattern is present. A near-miss is rejected and the reason is recorded.</div><div class='lc yes'>ACCEPTED learning:be2e417e-ec: Every signal in learning:be2e417e&#x27;s signature is present: 5xx spiked 8 minutes after the v3.2.0 deploy, Hikari logs show &#x27;Connection is not available&#x27; timeouts with active=4/max=4, the DB is healthy (34% CPU, 0 lock waits), and the config diff lowered maximumPoolSize from 40 to 4. The only difference is cosmetic: the key is spring.datasource.hikari.maximumPoolSize rather than DB_POOL_MAX, and the log wording differs slightly from &#x27;timeout acquiring connection from pool&#x27;.</div>
+          <div class='refs'><span class='c'>learning:be2e417e</span></div><details><summary>explain this decision</summary><pre>Decision #4 of INC-102: the triage agent checked each approved team lesson against the evidence.
+
+  It was given:   1 approved lesson + detected signals: db_healthy, pool_lowered_by_deploy,
+                  pool_saturated, pool_timeouts_in_logs, recent_deploy
+  It decided:     lesson learning:be2e417e matches this incident
+  Because:        A lesson is reused only when every part of its pattern is present. A near-miss is
+                  rejected and the reason is recorded.
+  It relied on:
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+  Lesson check:   learning:be2e417e-ec ACCEPTED: Every signal in learning:be2e417e&#x27;s signature is
+                  present: 5xx spiked 8 minutes after the v3.2.0 deploy, Hikari logs show
+                  &#x27;Connection is not available&#x27; timeouts with active=4/max=4, the DB is healthy (34%
+                  CPU, 0 lock waits), and the config diff lowered maximumPoolSize from 40 to 4. The
+                  only difference is cosmetic: the key is spring.datasource.hikari.maximumPoolSize
+                  rather than DB_POOL_MAX, and the log wording differs slightly from &#x27;timeout
+                  acquiring connection from pool&#x27;.
+  Next step:      diagnose with the matched lesson
+  Cost:           1309 model input tokens, 219 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 1a0828fc2615aa2c... chained to the previous decision
+  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 576a4296f12e9d9c86f966be35e03484</pre></details><div class='id'>meko message 576a4296f12e9d9c86f966be35e03484</div></li><li class='triage-agent'><div class='meta'><b>#5</b> triage-agent
+          <i>diagnose</i><time>2026-12-17T04:13:39</time></div>
+          <div class='out'>Deploy v3.2.0 at 09:33Z lowered spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the pool (active=4/4, waiting&gt;97) and causing connection timeouts and 5xx on payments-api while the DB stays healthy. (confidence 96%)</div><div class='why'>Signals: maximumPoolSize 40 -&gt; 4 in v3.2.0 config_diff; pool active=max with waiting 97-121; Hikari &#x27;Connection is not available&#x27; timeouts in logs; DB healthy (CPU 34%, 0 lock waits); 5xx began ~6 min after deploy</div>
+          <div class='refs'><span class='c'>learning:be2e417e</span><span class='c'>kb:5b0b8ea1</span><span class='c'>kb:f6e7d16a</span><span class='c'>memory:11017a38</span><span class='h ok'>a36081fe3f</span><span class='h ok'>a61a86f3ee</span><span class='h ok'>8e08374c95</span><span class='h ok'>fd07c983fd</span></div><details><summary>explain this decision</summary><pre>Decision #5 of INC-102: the triage agent named the most likely cause.
+
+  It was given:   evidence + detected signals + retrieved context
+  It decided:     Deploy v3.2.0 at 09:33Z lowered spring.datasource.hikari.maximumPoolSize from 40
+                  to 4, saturating the pool (active=4/4, waiting&gt;97) and causing connection timeouts
+                  and 5xx on payments-api while the DB stays healthy. (confidence 96%)
+  Because:        Signals: maximumPoolSize 40 -&gt; 4 in v3.2.0 config_diff; pool active=max with
+                  waiting 97-121; Hikari &#x27;Connection is not available&#x27; timeouts in logs; DB healthy
+                  (CPU 34%, 0 lock waits); 5xx began ~6 min after deploy
+  It relied on:
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+    - runbook (kb:5b0b8ea1-9617-44d): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Symptoms  - HTTP 5xx or 503 from the service while the database i...
+    - runbook (kb:f6e7d16a-9501-4c0): Document: db-connection-pool Section: Runbook: database connection pool exhaustion &gt; Likely causes  1. A deploy or config change lowered the pool size...
+    - shared memory (memory:11017a38-bf9a): INC-102 hypothesis (96%): Deploy v3.2.0 at 09:33Z lowered spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the pool (active=4/4, wait...
+  Evidence:       artifact sha256 a36081fe3fb418f3... matches the stored copy
+  Evidence:       artifact sha256 a61a86f3ee91fca0... matches the stored copy
+  Evidence:       artifact sha256 8e08374c95a07052... matches the stored copy
+  Evidence:       artifact sha256 fd07c983fd417b34... matches the stored copy
+  Next step:      hand the hypothesis to remediation via shared memory
+  Cost:           1611 model input tokens, 268 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 2cd2d39da87d6bad... chained to the previous decision
+  Meko record:    conversation 35e16326a1e35562e343ac787dc18abe, message 4ec7b383e36b0cab1c0b2f65a32ca55e</pre></details><div class='id'>meko message 4ec7b383e36b0cab1c0b2f65a32ca55e</div></li><li class='remediation-agent'><div class='meta'><b>#6</b> remediation-agent
+          <i>recall</i><time>2026-12-17T04:13:40</time></div>
+          <div class='out'>read triage hypothesis memory:11017a38 + 1 learning</div><div class='why'>Remediation starts from what triage wrote to shared memory, not from a copy passed in code.</div>
+          <div class='refs'><span class='c'>memory:11017a38</span><span class='c'>learning:be2e417e</span></div><details><summary>explain this decision</summary><pre>Decision #6 of INC-102: the remediation agent looked up what the team already knows.
 
   It was given:   memory_search incident=INC-102 kind=hypothesis
-  It decided:     read triage hypothesis memory:9bebfef9 + 1 learning
-  Because:        Remediation starts from what triage wrote to shared memory, not from a copy passed in code.
+  It decided:     read triage hypothesis memory:11017a38 + 1 learning
+  Because:        Remediation starts from what triage wrote to shared memory, not from a copy passed
+                  in code.
   It relied on:
-    - shared memory (memory:9bebfef9-4a8c): INC-102 hypothesis (96%): Deploy v3.2.0 cut spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool and causing connection acquisiti
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-  Next it planned: plan options; ask on-call to approve; execute; verify
+    - shared memory (memory:11017a38-bf9a): INC-102 hypothesis (96%): Deploy v3.2.0 at 09:33Z lowered spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the pool (active=4/4, wait...
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+  Next step:      plan options; ask on-call to approve; execute; verify
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 416abdff387e5242... chained to the previous decision
-  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message 5afebe65c82bbba287142315ac5a07a7</pre></details><div class='id'>meko message 5afebe65c82bbba287142315ac5a07a7</div></li><li class='remediation-agent'><div class='meta'><b>#6</b> remediation-agent
-          <i>plan</i><time>2026-12-17T02:29:16</time></div>
-          <div class='out'>chosen: Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoolSize to 40, as prescribed by the approved learning for this cause (kubectl rollout undo deployment/payments-api &amp;&amp; kubectl rollout status deployment/payments-api)</div><div class='why'>* Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoolSize to 40, as prescribed by the approved learning for this cause: The approved learning L0 matches this signature (db healthy, pool lowered by deploy, pool saturated, pool timeouts, recent deploy) and prescribes rolling back to the previous version.</div>
-          <div class='refs'><span class='c'>memory:9bebfef9</span><span class='c'>learning:414e54b8</span></div><details><summary>explain this decision</summary><pre>Decision #6 of INC-102: the remediation agent chose a fix.
+  Integrity:      turn hash 9c59461289d8d0c8... chained to the previous decision
+  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message bdd27ca2047af7264a8e6121e9bab828</pre></details><div class='id'>meko message bdd27ca2047af7264a8e6121e9bab828</div></li><li class='remediation-agent'><div class='meta'><b>#7</b> remediation-agent
+          <i>plan</i><time>2026-12-17T04:13:44</time></div>
+          <div class='out'>chosen: Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40 (kubectl rollout undo deployment/payments-api --to-revision=&lt;revision of v3.1.4&gt; &amp;&amp; kubectl rollout status deployment/payments-api)</div><div class='why'>* Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40: Learning learning:be2e417e matches this signature (db_healthy, pool_lowered_by_deploy, pool_saturated, pool timeouts, recent deploy) and prescribes rolling back to the prior version, which memory:11017a38 confirms had a pool size of 40.</div>
+          <div class='refs'><span class='c'>memory:11017a38</span><span class='c'>learning:be2e417e</span></div><details><summary>explain this decision</summary><pre>Decision #7 of INC-102: the remediation agent chose a fix.
 
   It was given:   hypothesis + runbooks + approved lessons
-  It decided:     chosen: Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoolSize to 40, as prescribed by the approved learning for this cause (kubectl rollout undo deployment/payments-api &amp;&amp; kubectl rollout status deployment/payments-api)
-  Because:        * Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoolSize to 40, as prescribed by the approved learning for this cause: The approved learning L0 matches this signature (db healthy, pool lowered by deploy, pool saturated, pool timeouts, recent deploy) and prescribes rolling back to the previous version.
+  It decided:     chosen: Roll back payments-api from v3.2.0 to v3.1.4, which restores
+                  maximumPoolSize=40 (kubectl rollout undo deployment/payments-api --to-
+                  revision=&lt;revision of v3.1.4&gt; &amp;&amp; kubectl rollout status deployment/payments-api)
+  Because:        * Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40:
+                  Learning learning:be2e417e matches this signature (db_healthy,
+                  pool_lowered_by_deploy, pool_saturated, pool timeouts, recent deploy) and
+                  prescribes rolling back to the prior version, which memory:11017a38 confirms had a
+                  pool size of 40.
   It relied on:
-    - shared memory (memory:9bebfef9-4a8c): INC-102 hypothesis (96%): Deploy v3.2.0 cut spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool and causing connection acquisiti
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active equal to max, and the database is healthy (low CPU,
-  Next it planned: kubectl rollout undo deployment/payments-api &amp;&amp; kubectl rollout status deployment/payments-api
+    - shared memory (memory:11017a38-bf9a): INC-102 hypothesis (96%): Deploy v3.2.0 at 09:33Z lowered spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the pool (active=4/4, wait...
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show &#x27;timeout acquiring connection from pool&#x27; with active=max, and the DB is healthy (low CPU, no lock wa...
+  Next step:      kubectl rollout undo deployment/payments-api --to-revision=&lt;revision of v3.1.4&gt; &amp;&amp;
+                  kubectl rollout status deployment/payments-api
   Human sign-off: APPROVED by on-call engineer (--yes)
-  Cost:           1199 model input tokens, 201 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash ce5ff34cf8469627... chained to the previous decision
-  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message a6da4d00fcf7046ea1e9f4bf60e934a8</pre></details><div class='id'>meko message a6da4d00fcf7046ea1e9f4bf60e934a8</div></li><li class='remediation-agent'><div class='meta'><b>#7</b> remediation-agent
-          <i>approval</i><time>2026-12-17T02:29:16</time></div>
+  Cost:           1186 model input tokens, 533 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash b62d7145cb90bbf6... chained to the previous decision
+  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message 65e129c4394f7788d30bcc74b5a245d9</pre></details><div class='id'>meko message 65e129c4394f7788d30bcc74b5a245d9</div></li><li class='remediation-agent'><div class='meta'><b>#8</b> remediation-agent
+          <i>approval</i><time>2026-12-17T04:13:44</time></div>
           <div class='out'>APPROVED by on-call engineer (--yes)</div><div class='why'>Change policy: production changes during an incident need on-call approval.</div>
-          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #7 of INC-102: the remediation agent asked a human to approve the change.
+          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #8 of INC-102: the remediation agent asked a human to approve the change.
 
-  It was given:   request approval: kubectl rollout undo deployment/payments-api &amp;&amp; kubectl rollout status deployment/payments-api
+  It was given:   request approval: kubectl rollout undo deployment/payments-api --to-
+                  revision=&lt;revision of v3.1.4&gt; &amp;&amp; kubectl rollout status deployment/payments-api
   It decided:     APPROVED by on-call engineer (--yes)
   Because:        Change policy: production changes during an incident need on-call approval.
-  Next it planned: execute
+  Next step:      execute
   Human sign-off: APPROVED by on-call engineer (--yes)
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 57fdf253d6b6f64b... chained to the previous decision
-  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message a1cf0a5daa27b18fbfbf43c9f8600f72</pre></details><div class='id'>meko message a1cf0a5daa27b18fbfbf43c9f8600f72</div></li><li class='remediation-agent'><div class='meta'><b>#8</b> remediation-agent
-          <i>execute</i><time>2026-12-17T02:29:16</time></div>
-          <div class='out'>Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoolSize to 40, as prescribed by the approved learning for this cause (simulated)</div><div class='why'>Smallest reversible change that addresses the cause.</div>
-          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #8 of INC-102: the remediation agent applied the fix.
+  Integrity:      turn hash 930cd6d24ca2faa6... chained to the previous decision
+  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message c64e6f60cc8fea0aa7cb836435b5b45a</pre></details><div class='id'>meko message c64e6f60cc8fea0aa7cb836435b5b45a</div></li><li class='remediation-agent'><div class='meta'><b>#9</b> remediation-agent
+          <i>execute</i><time>2026-12-17T04:13:44</time></div>
+          <div class='out'>Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40 (simulated)</div><div class='why'>Smallest reversible change that addresses the cause.</div>
+          <div class='refs'></div><details><summary>explain this decision</summary><pre>Decision #9 of INC-102: the remediation agent applied the fix.
 
-  It was given:   kubectl rollout undo deployment/payments-api &amp;&amp; kubectl rollout status deployment/payments-api
-  It decided:     Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoolSize to 40, as prescribed by the approved learning for this cause (simulated)
+  It was given:   kubectl rollout undo deployment/payments-api --to-revision=&lt;revision of v3.1.4&gt; &amp;&amp;
+                  kubectl rollout status deployment/payments-api
+  It decided:     Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40
+                  (simulated)
   Because:        Smallest reversible change that addresses the cause.
-  Next it planned: verify for 10 minutes
+  Next step:      verify for 10 minutes
   Human sign-off: APPROVED by on-call engineer (--yes)
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash be21216cb2fc850d... chained to the previous decision
-  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message 5a397ee48ba060efcb94f397242193e3</pre></details><div class='id'>meko message 5a397ee48ba060efcb94f397242193e3</div></li><li class='remediation-agent'><div class='meta'><b>#9</b> remediation-agent
-          <i>verify</i><time>2026-12-17T02:29:16</time></div>
+  Integrity:      turn hash e280532a452f82e1... chained to the previous decision
+  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message 705fea14012ae98723838ebd659713a9</pre></details><div class='id'>meko message 705fea14012ae98723838ebd659713a9</div></li><li class='remediation-agent'><div class='meta'><b>#10</b> remediation-agent
+          <i>verify</i><time>2026-12-17T04:13:44</time></div>
           <div class='out'>5xx 0.1%, pool wait p99 9 ms -&gt; mitigated</div><div class='why'>Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.</div>
-          <div class='refs'><span class='h ok'>ab8409c60f</span></div><details><summary>explain this decision</summary><pre>Decision #9 of INC-102: the remediation agent checked that the fix worked.
+          <div class='refs'><span class='h ok'>ab8409c60f</span></div><details><summary>explain this decision</summary><pre>Decision #10 of INC-102: the remediation agent checked that the fix worked.
 
   It was given:   metrics after the fix
   It decided:     5xx 0.1%, pool wait p99 9 ms -&gt; mitigated
   Because:        Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.
   Evidence:       metrics-after.json sha256 ab8409c60fd9c496... matches the stored copy
-  Next it planned: hand off to postmortem
+  Next step:      hand off to postmortem
   Human sign-off: APPROVED by on-call engineer (--yes)
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash 114c2eb73917650c... chained to the previous decision
-  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message 5b52b0ad1c1a4977fe58b69d9c2ef887</pre></details><div class='id'>meko message 5b52b0ad1c1a4977fe58b69d9c2ef887</div></li><li class='postmortem-agent'><div class='meta'><b>#10</b> postmortem-agent
-          <i>recall</i><time>2026-12-17T02:29:16</time></div>
+  Integrity:      turn hash ce7caee312201364... chained to the previous decision
+  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message 7231381b5c6f4345f6a84bb5a40b4b82</pre></details><div class='id'>meko message 7231381b5c6f4345f6a84bb5a40b4b82</div></li><li class='postmortem-agent'><div class='meta'><b>#11</b> postmortem-agent
+          <i>recall</i><time>2026-12-17T04:13:44</time></div>
           <div class='out'>read 2 shared memories from remediation, triage</div><div class='why'>The postmortem is written from what the agents recorded, not from anyone&#x27;s recollection.</div>
-          <div class='refs'><span class='c'>memory:2a5cfea6</span><span class='c'>memory:9bebfef9</span></div><details><summary>explain this decision</summary><pre>Decision #10 of INC-102: the postmortem agent looked up what the team already knows.
+          <div class='refs'><span class='c'>memory:b0ec7d95</span><span class='c'>memory:11017a38</span></div><details><summary>explain this decision</summary><pre>Decision #11 of INC-102: the postmortem agent looked up what the team already knows.
 
   It was given:   memory_search incident=INC-102
   It decided:     read 2 shared memories from remediation, triage
-  Because:        The postmortem is written from what the agents recorded, not from anyone&#x27;s recollection.
+  Because:        The postmortem is written from what the agents recorded, not from anyone&#x27;s
+                  recollection.
   It relied on:
-    - shared memory (memory:2a5cfea6-54b6): 
-    - shared memory (memory:9bebfef9-4a8c): 
-  Next it planned: write postmortem; propose lessons for human review
+    - shared memory (memory:b0ec7d95-21dd): ...
+    - shared memory (memory:11017a38-bf9a): ...
+  Next step:      write postmortem; propose lessons for human review
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash c66fecdef89634a5... chained to the previous decision
-  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message 41ae6c8f38c7a08438aec6d45c8bc169</pre></details><div class='id'>meko message 41ae6c8f38c7a08438aec6d45c8bc169</div></li><li class='postmortem-agent'><div class='meta'><b>#11</b> postmortem-agent
-          <i>write</i><time>2026-12-17T02:29:19</time></div>
-          <div class='out'>postmortem artifact 643c769ac17f</div><div class='why'>Blameless postmortem with every claim linked to a Meko message or evidence hash.</div>
-          <div class='refs'><span class='h ok'>643c769ac1</span></div><details><summary>explain this decision</summary><pre>Decision #11 of INC-102: the postmortem agent wrote the postmortem.
+  Integrity:      turn hash 9f5e357fbcfa19ce... chained to the previous decision
+  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message e6bfbe5ec101bed294fb027724627e58</pre></details><div class='id'>meko message e6bfbe5ec101bed294fb027724627e58</div></li><li class='postmortem-agent'><div class='meta'><b>#12</b> postmortem-agent
+          <i>write</i><time>2026-12-17T04:13:48</time></div>
+          <div class='out'>postmortem artifact 74f6e93fdec5</div><div class='why'>Blameless postmortem with every claim linked to a Meko message or evidence hash.</div>
+          <div class='refs'><span class='h ok'>74f6e93fde</span></div><details><summary>explain this decision</summary><pre>Decision #12 of INC-102: the postmortem agent wrote the postmortem.
 
   It was given:   shared memories + decision log
-  It decided:     postmortem artifact 643c769ac17f
+  It decided:     postmortem artifact 74f6e93fdec5
   Because:        Blameless postmortem with every claim linked to a Meko message or evidence hash.
-  Evidence:       artifact sha256 643c769ac17f1843... matches the stored copy
-  Next it planned: propose lessons
-  Cost:           1065 model input tokens, 467 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash 48591cc4bfc241de... chained to the previous decision
-  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message e547cefd9aa9dbd9a2ef5d2cc6b2b7f4</pre></details><div class='id'>meko message e547cefd9aa9dbd9a2ef5d2cc6b2b7f4</div></li><li class='postmortem-agent'><div class='meta'><b>#12</b> postmortem-agent
-          <i>confirm_learning</i><time>2026-12-17T02:29:19</time></div>
-          <div class='out'>INC-102 recorded as a confirmation of learning:414e54b8-f542-43a4-9a27-972010aa774f; no duplicate lesson proposed</div><div class='why'>An approved lesson already covers this incident. Adding evidence beats adding a near-duplicate.</div>
-          <div class='refs'><span class='c'>learning:414e54b8</span><span class='c'>memory:4bf527e2</span></div><details><summary>explain this decision</summary><pre>Decision #12 of INC-102: the postmortem agent matched this incident to an approved lesson.
+  Evidence:       artifact sha256 74f6e93fdec5da59... matches the stored copy
+  Next step:      propose lessons
+  Cost:           1042 model input tokens, 497 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash 71b2d699fe005a00... chained to the previous decision
+  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message 9db5141e5dfc7b625da59fe52aa26ecd</pre></details><div class='id'>meko message 9db5141e5dfc7b625da59fe52aa26ecd</div></li><li class='postmortem-agent'><div class='meta'><b>#13</b> postmortem-agent
+          <i>track_record</i><time>2026-12-17T04:13:48</time></div>
+          <div class='out'>started track record of learning:be2e417e: held on INC-102</div><div class='why'>A lesson earns trust from where it held and where it did not. memory_update keeps one record per lesson, and Meko keeps every earlier version in its memory history.</div>
+          <div class='refs'><span class='c'>memory:03511137</span></div><details><summary>explain this decision</summary><pre>Decision #13 of INC-102: the postmortem agent updated the track record of each lesson it checked.
 
-  It was given:   known pattern learning:414e54b8-f542-43a4-9a27-972010aa774f
-  It decided:     INC-102 recorded as a confirmation of learning:414e54b8-f542-43a4-9a27-972010aa774f; no duplicate lesson proposed
-  Because:        An approved lesson already covers this incident. Adding evidence beats adding a near-duplicate.
+  It was given:   1 lesson checks from triage
+  It decided:     started track record of learning:be2e417e: held on INC-102
+  Because:        A lesson earns trust from where it held and where it did not. memory_update keeps
+                  one record per lesson, and Meko keeps every earlier version in its memory history.
   It relied on:
-    - approved team lesson (learning:414e54b8-f5): 
-    - shared memory (memory:4bf527e2-8b47): INC-102 confirms approved learning learning:414e54b8-f542-43a4-9a27-972010aa774f: same failure pattern on payments-api, same fix worked.
-  Next it planned: done
+    - shared memory (memory:03511137-31fa): Track record of learning:be2e417e-ec58-4418-b887-6cc59196f2df: INC-102 (payments-api) held....
+  Next step:      confirm or propose lessons
   Cost:           no model call; reasoner claude
-  Integrity:      turn hash cbb382f31c07611a... chained to the previous decision
-  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message 2e3e6b21af1e9efa28281c4d26f726fa</pre></details><div class='id'>meko message 2e3e6b21af1e9efa28281c4d26f726fa</div></li></ol>
+  Integrity:      turn hash 4b4a36d1cdd0e3e0... chained to the previous decision
+  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message 7148aeb35c4e68514f2733812a1a9839</pre></details><div class='id'>meko message 7148aeb35c4e68514f2733812a1a9839</div></li><li class='postmortem-agent'><div class='meta'><b>#14</b> postmortem-agent
+          <i>confirm_learning</i><time>2026-12-17T04:13:48</time></div>
+          <div class='out'>INC-102 recorded as a confirmation of learning:be2e417e-ec58-4418-b887-6cc59196f2df; no duplicate lesson proposed</div><div class='why'>An approved lesson already covers this incident. Adding evidence beats adding a near-duplicate.</div>
+          <div class='refs'><span class='c'>learning:be2e417e</span><span class='c'>memory:232211e1</span></div><details><summary>explain this decision</summary><pre>Decision #14 of INC-102: the postmortem agent matched this incident to an approved lesson.
+
+  It was given:   known pattern learning:be2e417e-ec58-4418-b887-6cc59196f2df
+  It decided:     INC-102 recorded as a confirmation of
+                  learning:be2e417e-ec58-4418-b887-6cc59196f2df; no duplicate lesson proposed
+  Because:        An approved lesson already covers this incident. Adding evidence beats adding a
+                  near-duplicate.
+  It relied on:
+    - approved team lesson (learning:be2e417e-ec): ...
+    - shared memory (memory:232211e1-6519): INC-102 confirms approved learning learning:be2e417e-ec58-4418-b887-6cc59196f2df: same failure pattern on payments-api, same fix worked....
+  Next step:      done
+  Cost:           no model call; reasoner claude
+  Integrity:      turn hash 8fe21269a9634480... chained to the previous decision
+  Meko record:    conversation 4dd2e56514e9e1f43d743a45d967dc49, message d288ab5db3f138e6678bc3074b76481e</pre></details><div class='id'>meko message d288ab5db3f138e6678bc3074b76481e</div></li></ol><h2>Lesson track records</h2><p class=sub>Each approved lesson has one track-record memory. The postmortem agent updates it with memory_update after every incident that checked the lesson; these versions are Meko's memory history.</p><ul class=tr><li><b>learning:be2e417e-ec</b><ol class=v><li>v1 ADD 2026-12-17T04:13:48: INC-102 (payments-api) held</li><li>v2 UPDATE 2026-12-17T04:14:11: INC-103 (orders-api) did not fit, lacks db_healthy, pool_lowered_by_deploy, recent_deploy</li><li>v3 UPDATE 2026-12-17T04:14:29: INC-104 (inventory-api) held</li><li>v4 UPDATE 2026-12-17T04:14:50: INC-105 (search-api) held</li><li>v5 UPDATE 2026-12-17T04:15:19: INC-106 (shipping-api) did not fit, lacks pool_lowered_by_deploy, recent_deploy</li><li>v6 UPDATE 2026-12-17T04:15:51: INC-107 (reports-api) did not fit, lacks db_healthy, pool_lowered_by_deploy, recent_deploy</li><li>v7 UPDATE 2026-12-17T04:16:18: INC-108 (catalog-api) did not fit, lacks pool_lowered_by_deploy</li></ol></li></ul>

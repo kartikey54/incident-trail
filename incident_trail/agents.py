@@ -392,7 +392,14 @@ def _covers(chunk: str, alert: str) -> bool:
 def deref(text: str, idmap: dict) -> str:
     """Model replies cite context as [L2] or L2; swap those prompt-local refs for the Meko ids an auditor can look up."""
     import re
-    return re.sub(r"\[?\b([A-Z]\d{1,2})\b\]?", lambda m: _short(idmap[m.group(1)]) if m.group(1) in idmap else m.group(0), text)
+
+    def sub(m):
+        ref = m.group(1) or m.group(2)
+        if ref not in idmap:
+            return m.group(0)
+        return f" ({_short(idmap[ref])})" if m.group(1) else _short(idmap[ref])
+    out = re.sub(r"\s*\[([A-Z]\d{1,2})\]|\b([A-Z]\d{1,2})\b", sub, text)
+    return re.sub(r"\) \(", ", ", out)
 
 
 def _short(ref: str) -> str:
@@ -672,7 +679,8 @@ class Postmortem(Agent):
                    "facts": detect_signals(inc)["facts"], "signature": signals,
                    "example_log": next((ln.split(" ", 3)[-1][:140] for ln in inc["logs"] if " ERROR " in ln), "")}
         res = self.think("postmortem", payload, [{"ref": f"M{i}", "kind": "memory", "text": m["memory"]} for i, m in enumerate(mems)])
-        learnings = [str(x) for x in res["learnings"]][:2]
+        pm_ids = {f"M{i}": f"memory:{m['id']}" for i, m in enumerate(mems)}
+        learnings = [deref(str(x), pm_ids) for x in res["learnings"]][:2]
         if learnings and not any(signature_of(x) for x in learnings):
             # the machine-readable symptom signature comes from the detected signals, not from the reasoner;
             # it goes on the pattern lesson (the first one that names a pattern or symptom), not on a guardrail
@@ -855,11 +863,21 @@ def review_learnings(ws: Workspace, incident_id: str, approve, reviewer: str, re
     hits = meko.call("memory_search", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
                      query=f"lessons from {incident_id} {inc['title']}: pattern, root cause, fix, guardrail", limit=10,
                      filters=json.dumps(filters)).get("results", [])
-    if not hits:
-        rows = meko.call("memory_get_all", agent_id="oncall-human", datapack_id=dp, conversation_id=conv).get("memories", [])
-        hits = [{"id": m["id"], "memory": m.get("data", "")} for m in rows
-                if all((m.get("metadata") or {}).get(k) == v for k, v in filters.items())]
-        ws.note_fallback(f"memory_search found no lessons for {incident_id} above the similarity floor; listed memories instead")
+    # Semantic search can leave a lesson under its similarity floor, so also list the postmortem conversation's
+    # memories (memory_get_all with run_id) and keep the proposed lessons. Nothing proposed goes unreviewed.
+    seen = {h["id"] for h in hits}
+    for agent, pm_conv in incident_conversations(ws, incident_id):
+        if agent != "postmortem-agent":
+            continue
+        for m in meko.call("memory_get_all", agent_id=agent, datapack_id=dp, conversation_id=pm_conv,
+                           run_id=pm_conv).get("memories", []):
+            if m["id"] in seen or m.get("source") == "extract":
+                continue
+            md = meko.call("memory_get_by_id", agent_id=agent, datapack_id=dp, conversation_id=pm_conv,
+                           memory_id=m["id"]).get("metadata") or {}
+            if all(md.get(k) == v for k, v in filters.items()):
+                hits.append({"id": m["id"], "memory": m.get("data", "")})
+                seen.add(m["id"])
     for h in hits:
         say("human", f"lesson {h['id'][:8]} (proposed by the postmortem agent): {h['memory'][:120]}...")
     extracted = extracted_candidates(ws, incident_id)

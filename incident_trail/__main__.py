@@ -285,14 +285,14 @@ def print_benchmark(result: dict) -> None:
     s = result["summary"]
     print()
     print(f"  {s['runs']} run(s) per arm; mean (min-max). with = lessons promoted, ctrl = never promoted")
-    print(f"  {'incident':<9} {'what it is':<38} {'model tokens in, with / ctrl':>30} {'model calls':>12} {'wall s':>13}  outcome")
+    print(f"  {'incident':<9} {'what it is':<38} {'model tokens in, with / ctrl':>47} {'model calls':>12} {'wall s':>13}  outcome")
     for inc, r in s["incidents"].items():
         w, c = r["memory"], r["control"]
-        print(f"  {inc:<9} {r['what']:<38} {_rng(w['tokens_in']):>14} / {_rng(c['tokens_in']):<14} "
+        print(f"  {inc:<9} {r['what']:<38} {_rng(w['tokens_in']):>22} / {_rng(c['tokens_in']):<22} "
               f"{w['model_calls']['mean']:>5.0f} / {c['model_calls']['mean']:<4.0f} "
               f"{w['wall_seconds']['mean']:>5.1f} / {c['wall_seconds']['mean']:<5.1f}  {', '.join(sorted(set(r['outcome'])))}")
     t = s["totals"]
-    print(f"  {'total':<9} {'':<38} {_rng(t['memory']['tokens_in']):>14} / {_rng(t['control']['tokens_in']):<14} "
+    print(f"  {'total':<9} {'':<38} {_rng(t['memory']['tokens_in']):>22} / {_rng(t['control']['tokens_in']):<22} "
           f"{t['memory']['model_calls']['mean']:>5.0f} / {t['control']['model_calls']['mean']:<4.0f} "
           f"{t['memory']['wall_seconds']['mean']:>5.1f} / {t['control']['wall_seconds']['mean']:<5.1f}")
     rp = s["repeat_tokens"]

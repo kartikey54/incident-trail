@@ -151,7 +151,7 @@ def ask(ws: Workspace, question: str) -> list[dict]:
         out.append((kind, k["chunk_text"].replace("\n", " "), f"kb:{k['id'][:8]}"))
     say("auditor", f"Q: {question}")
     for kind, text, ref in out:
-        print(f"  {paint(f'{kind.upper():<9}', 'meko')} {text[:240 if kind == 'ledger' else 150]}")
+        print(f"  {paint(f'{kind.upper():<9}', 'meko')} {text[:150] if kind != 'ledger' else text.split('Section: ')[-1][:220]}")
         print(paint(f"            {ref}", "dim"))
     ts = rep.get("token_savings") or {}
     if ts:

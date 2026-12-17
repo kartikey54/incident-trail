@@ -1,0 +1,266 @@
+[       meko] deleted datapack incident-trail (0c094d50-5acf-4552-8f2e-1e7c05234086)
+[       meko] created datapack incident-trail (080a2e43-910d-497a-b91f-e4270a81d726)
+[       meko] knowledge base <- cdn-latency.md (indexed)
+[       meko] knowledge base <- change-policy.md (indexed)
+[       meko] knowledge base <- config-drift.md (indexed)
+[       meko] knowledge base <- db-connection-pool.md (indexed)
+[       meko] knowledge base <- deploy-rollback.md (indexed)
+[       meko] knowledge base <- disk-pressure.md (indexed)
+[       meko] knowledge base <- kafka-consumer-lag.md (indexed)
+[       meko] knowledge base <- slow-queries.md (indexed)
+
+[       meko] INC-101 opened: checkout-api returning 5xx (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 c6b968db, 6752a569, bf111aca, 68c412ea)
+[     triage] signals (claude): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 5 runbook
+[     triage] rule out cdn_edge_latency_p95: NO RUNBOOK FOUND (Only fra1 is slow, but the runbook only rules out a backend cause when origin error rate is flat, and origin 5xx is at 18.4%, so no runbook case covers this and it can't be ruled out.)
+[     triage] rule out node_disk_used_percent: unrelated (log-shipper-3 is a log node that doesn't serve user traffic, so disk pressure there can't cause checkout-api 5xx.)
+[     triage] hypothesis: The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, max=5) and requests timed out acquiring connections, causing the 503/5xx spike while the DB stayed healthy. (96%)
+[     triage]   - DB_POOL_MAX 50 -> 5 in v2.14.0 config diff
+[     triage]   - pool active=5/max=5 with 214 requests waiting
+[     triage]   - pool timeout errors in logs, pool wait p99 4800ms
+[     triage]   - DB healthy (CPU 21%, 0 lock waits)
+[     triage]   - 5xx began minutes after the 14:02Z deploy
+[remediation] read triage's hypothesis from shared memory (INC-101 hypothesis (96%): The v2.14.0 deploy at 14:02Z lowered DB_POOL...)
+[remediation] CHOSEN   Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50: The runbook says to roll back first when a deploy in the last 30 minutes changed the pool size, and the config diff shows DB_POOL_MAX went from 50 to 5 in v2.14.0 (kb:036945a4, kb:f6e7d16a).
+[remediation] rejected Raise DB_POOL_MAX back to 50 by hand on the running deployment: The runbook forbids raising the pool size by hand during an incident because it hides the real change and drifts from git (kb:036945a4).
+[remediation] rejected Restart the checkout-api pods to drop leaked connections: This applies only when no deploy changed the pool, and here the deploy did, so a restart would not fix the lowered limit (kb:036945a4).
+[remediation] rejected Revert a manual config change with configctl: This is the config-drift runbook, and the evidence shows a deploy-driven change from git (config diff in v2.14.0), not a manual change (kb:e549fc3a).
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/checkout-api
+[remediation] verified: 5xx 18.4% -> 0.2%, pool wait p99 4800 -> 12 ms
+[ postmortem] postmortem stored as artifact sha256 f50b1e491171
+[ postmortem] proposed lesson: When 5xx spikes minutes after a deploy, logs show 'timeout acquiring connection from pool' with active=max, an...
+[ postmortem] proposed lesson: Guardrail: add a deploy-time config diff check or review gate that flags DB_POOL_MAX reductions (e.g. 50 -> 5)...
+
+[      human] lesson bc67e068 (proposed by the postmortem agent): Guardrail: add a deploy-time config diff check or review gate that flags DB_POOL_MAX reductions (e.g. 50 -> 5), and aler...
+[      human] lesson be2e417e (proposed by the postmortem agent): When 5xx spikes minutes after a deploy, logs show 'timeout acquiring connection from pool' with active=max, and the DB i...
+[      human] on-call engineer (demo auto-approve) approved 2 lessons -> memory_promote -> shared team knowledge
+
+[       meko] INC-102 opened: payments-api timeouts and 5xx (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 a36081fe, a61a86f3, 8e08374c, fd07c983)
+[     triage] signals (claude): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 4 runbook, 2 memory, 1 conversation, 1 learning
+[     triage] lesson learning:be2e417e ACCEPTED: Every signal in learning:be2e417e's signature is present: 5xx spiked 8 minutes after the v3.2.0 deploy, Hikari logs show 'Connection is not available' timeouts with active=4/max=4, the DB is healthy (34% CPU, 0 lock waits), and the config diff lowered maximumPoolSize from 40 to 4. The only difference is cosmetic: the key is spring.datasource.hikari.maximumPoolSize rather than DB_POOL_MAX, and the log wording differs slightly from 'timeout acquiring connection from pool'.
+[     triage] hypothesis: Deploy v3.2.0 at 09:33Z lowered spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the pool (active=4/4, waiting>97) and causing connection timeouts and 5xx on payments-api while the DB stays healthy. (96%)
+[     triage]   - maximumPoolSize 40 -> 4 in v3.2.0 config_diff
+[     triage]   - pool active=max with waiting 97-121
+[     triage]   - Hikari 'Connection is not available' timeouts in logs
+[     triage]   - DB healthy (CPU 34%, 0 lock waits)
+[     triage]   - 5xx began ~6 min after deploy
+[remediation] read triage's hypothesis from shared memory (INC-102 hypothesis (96%): Deploy v3.2.0 at 09:33Z lowered spring.datas...)
+[remediation] CHOSEN   Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40: Learning learning:be2e417e matches this signature (db_healthy, pool_lowered_by_deploy, pool_saturated, pool timeouts, recent deploy) and prescribes rolling back to the prior version, which memory:11017a38 confirms had a pool size of 40.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/payments-api --to-revision=<revision of v3.1.4> && kubectl rollout status deployment/payments-api
+[remediation] verified: 5xx 11.7% -> 0.1%, pool wait p99 29000 -> 9 ms
+[ postmortem] postmortem stored as artifact sha256 74f6e93fdec5
+[ postmortem] started track record of learning:be2e417e: held on INC-102
+[ postmortem] no new lesson: INC-102 confirms learning:be2e417e (evidence added, no duplicate)
+
+[       meko] INC-103 opened: orders-api 5xx and connection pool timeouts (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 17cace77, 81994b90, 225a9323, ab6a48ab)
+[     triage] signals (claude): db_saturated, long_running_query, no_recent_deploy, pool_saturated, pool_timeouts_in_logs
+[     triage] context_search -> 1 learning, 5 runbook, 6 memory, 3 conversation
+[     triage] lesson learning:be2e417e rejected: Only the pool_saturated and pool_timeouts_in_logs signals agree (active=30, max=30, pool timeouts in logs); the DB is not healthy (94% CPU, 37 lock waits, nightly-reconcile pid 48121 blocking others), the only deploy (v5.8.1 at 06:10Z, about 3.5 hours before the spike) changed only LOG_LEVEL and not pool size, and the signals list no_recent_deploy.
+[     triage] rule out db_cpu_high: RELATED (Lock waits are elevated (37) and a long-running nightly-reconcile UPDATE (pid 48121) is blocking queries, exhausting the connection pool and causing 503s, which matches the runbook's guidance that db_cpu_high with climbing lock waits is related to API 5xx.)
+[     triage] rule out kafka_consumer_lag: unrelated (Lag on the analytics-events consumer is common during peaks and is not user-facing, so it does not explain the API 5xx.)
+[     triage] hypothesis: The nightly-reconcile batch UPDATE (pid 48121, running 1260s) holds row locks and saturates DB CPU, so orders-api requests wait on ShareLock, pool connections stay checked out (active=30/30), and acquisition timeouts surface as 5xx; the pool is a victim, not the cause. (93%)
+[     triage]   - db_cpu 94% with 37 lock waits
+[     triage]   - pid 48121 nightly-reconcile active 1260s
+[     triage]   - ShareLock wait on pid 48121 in logs
+[     triage]   - pool active=30/max=30 unchanged config, only LOG_LEVEL changed in deploy 3h+ earlier
+[     triage]   - slow SELECT FOR UPDATE 8412ms
+[remediation] read triage's hypothesis from shared memory (INC-103 hypothesis (93%): The nightly-reconcile batch UPDATE (pid 4812...)
+[remediation] CHOSEN   Cancel the runaway nightly-reconcile UPDATE (pid 48121) gracefully, then re-run it later in small batches or off-peak: The evidence shows pid 48121 holding row locks (37 lock waits, DB CPU 94%, ShareLock waits), so cancelling just that query is the least invasive way to release the locks and let the pool drain.
+[remediation] rejected Terminate the backend if the cancel does not take effect: This is a more forceful escalation that drops the whole session, so it should only be used if pg_cancel_backend fails.
+[remediation] rejected Roll back orders-api from v5.8.1 to v5.8.0: The only change in the deploy was LOG_LEVEL and it landed over 3 hours earlier, so a rollback would not touch the database lock contention. The approved pool-lowered-by-deploy learning does not apply because the pool size is unchanged at 30.
+[remediation] rejected Raise the orders-api pool maximum: The pool is a victim of the lock waits, and more connections would only add load to an already saturated database.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): psql -c "SELECT pg_cancel_backend(48121);"
+[remediation] verified: 5xx 9.2% -> 0.3%, pool wait p99 5000 -> 21 ms
+[ postmortem] postmortem stored as artifact sha256 8a2db16b9ec5
+[ postmortem] updated track record of learning:be2e417e: did not fit on INC-103
+[ postmortem] proposed lesson: When 5xx and pool timeouts (active=max) coincide with high DB CPU, lock waits and a long-running query, with n...
+[ postmortem] proposed lesson: Guardrail: run batch jobs like nightly-reconcile in small, bounded batches off-peak, and add statement_timeout...
+
+[      human] lesson e8101e4f (proposed by the postmortem agent): Guardrail: run batch jobs like nightly-reconcile in small, bounded batches off-peak, and add statement_timeout/lock_time...
+[      human] lesson 89cedb4a (proposed by the postmortem agent): When 5xx and pool timeouts (active=max) coincide with high DB CPU, lock waits and a long-running query, with no meaningf...
+[      human] on-call engineer (demo auto-approve) approved 2 lessons -> memory_promote -> shared team knowledge
+
+[       meko] INC-104 opened: inventory-api 500s (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 b86eb963, bb87e675, 7a5788ac, bfd7698f)
+[     triage] signals (claude): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 5 runbook, 8 memory, 3 conversation, 2 learning
+[     triage] lesson learning:be2e417e ACCEPTED: Every signal in learning:be2e417e's signature is present here: db_healthy (DB CPU 18%, 0 lock waits), pool_lowered_by_deploy (SQLALCHEMY_POOL_SIZE 20→2 in v1.9.0), pool_saturated (active=2, max=2), pool_timeouts_in_logs (QueuePool TimeoutError), and recent_deploy (v1.9.0, 13 minutes before the page). The 5xx spike also follows the deploy by minutes. The config key name differs (SQLALCHEMY_POOL_SIZE vs DB_POOL_MAX), but the pattern is the same.
+[     triage] lesson learning:89cedb4a rejected: learning:89cedb4a requires db_saturated, a long-running query and no recent deploy. Here the DB is healthy (CPU 18%, 0 lock waits), no long-running query appears, and a deploy that lowered the pool size occurred 13 minutes earlier. Only pool_saturated and pool_timeouts_in_logs agree.
+[     triage] hypothesis: The v1.9.0 deploy lowered SQLALCHEMY_POOL_SIZE from 20 to 2 and SQLALCHEMY_MAX_OVERFLOW from 10 to 0, so the connection pool saturates and requests time out with 5xx while the DB stays healthy. (96%)
+[     triage]   - config diff pool size 20 to 2, overflow 10 to 0
+[     triage]   - pool_active=pool_max=2, wait p99 30000ms
+[     triage]   - QueuePool limit of size 2 timeouts in logs
+[     triage]   - DB healthy (CPU 18%, no lock waits)
+[     triage]   - 5xx began after v1.9.0 deploy 13 minutes earlier
+[remediation] read triage's hypothesis from shared memory (INC-104 hypothesis (96%): The v1.9.0 deploy lowered SQLALCHEMY_POOL_SI...)
+[remediation] CHOSEN   Roll back inventory-api from v1.9.0 to the prior version v1.8.3, which restores SQLALCHEMY_POOL_SIZE=20 and SQLALCHEMY_MAX_OVERFLOW=10: Learning learning:be2e417e matches the full signature (db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy) and prescribes rolling back to the prior version, as hypothesis memory:892c65a1 also supports.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/inventory-api
+[remediation] verified: 5xx 7.9% -> 0.1%, pool wait p99 30000 -> 8 ms
+[ postmortem] postmortem stored as artifact sha256 590fc5ee00fe
+[ postmortem] updated track record of learning:be2e417e: held on INC-104
+[ postmortem] started track record of learning:89cedb4a: did not fit on INC-104
+[ postmortem] no new lesson: INC-104 confirms learning:be2e417e (evidence added, no duplicate)
+
+[       meko] INC-105 opened: search-api 503s after the morning release (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 658d4cf9, fe48bcf4, 4e164bcf, 2265329c)
+[     triage] signals (claude): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 5 runbook, 8 memory, 3 conversation, 2 learning
+[     triage] lesson learning:be2e417e ACCEPTED: Every signal in learning:be2e417e's signature is present: the deploy v0.31.0 landed 15 minutes before the 5xx spike (recent_deploy), its config diff lowered PGX_POOL_MAX_CONNS from 25 to 3 (pool_lowered_by_deploy), the pool is saturated at 3/3 (pool_saturated), logs show 'failed to acquire conn: context deadline exceeded' (pool_timeouts_in_logs), and the DB is healthy with 12% CPU and 0 lock waits (db_healthy).
+[     triage] lesson learning:89cedb4a rejected: learning:89cedb4a needs db_saturated, long_running_query and no_recent_deploy, but here DB CPU is 12% with no lock waits, no long-running query is indicated, and a deploy 15 minutes earlier lowered the pool size; only pool_saturated and pool_timeouts_in_logs overlap.
+[     triage] hypothesis: The v0.31.0 deploy at 10:09Z lowered PGX_POOL_MAX_CONNS from 25 to 3, saturating the search-api connection pool so requests time out acquiring a connection and return 5xx, while the database itself is healthy. (95%)
+[     triage]   - PGX_POOL_MAX_CONNS 25 to 3 in v0.31.0 config diff
+[     triage]   - pgxpool acquired=3 equals max=3, acquire p99 2.0s
+[     triage]   - 'failed to acquire conn: context deadline exceeded' in logs
+[     triage]   - DB healthy: CPU 12%, 0 lock waits
+[     triage]   - 5xx began about 13 minutes after deploy
+[remediation] read triage's hypothesis from shared memory (INC-105 hypothesis (95%): The v0.31.0 deploy at 10:09Z lowered PGX_POO...)
+[remediation] CHOSEN   Roll back search-api from v0.31.0 to v0.30.2, which restores PGX_POOL_MAX_CONNS=25 (and reverts SEARCH_RERANK to off): The incident matches the learning:be2e417e signature (db_healthy, pool_lowered_by_deploy, pool_saturated, pool timeouts in logs, recent deploy), and learning:be2e417e prescribes rolling back to the prior version, which held in INC-102 and INC-104.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/search-api && kubectl rollout status deployment/search-api
+[remediation] verified: 5xx 9.3% -> 0.2%, pool wait p99 2000 -> 6 ms
+[ postmortem] postmortem stored as artifact sha256 d07d98330ba5
+[ postmortem] updated track record of learning:be2e417e: held on INC-105
+[ postmortem] updated track record of learning:89cedb4a: did not fit on INC-105
+[ postmortem] no new lesson: INC-105 confirms learning:be2e417e (evidence added, no duplicate)
+
+[       meko] INC-106 opened: shipping-api 5xx, connection pool timeouts (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 5 evidence artifacts in Meko (sha256 553831f0, 62feeea0, d57757d1, 34fc5d6a, 205e8834)
+[     triage] signals (claude): db_healthy, no_recent_deploy, pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs
+[     triage] context_search -> 2 learning, 3 runbook, 8 memory, 3 conversation
+[     triage] lesson learning:be2e417e rejected: db_healthy, pool_saturated and pool_timeouts_in_logs agree, but the pool was lowered by a manual kubectl change (chg-5521) 13 minutes before the alert rather than by a deploy, and the only deploy (v4.2.0) was two days earlier and changed LABEL_PRINTER_V2, so pool_lowered_by_deploy and recent_deploy are missing.
+[     triage] lesson learning:89cedb4a rejected: pool_saturated, pool_timeouts_in_logs and no_recent_deploy agree, but the DB is healthy (pg_cpu 19%, 0 lock waits) so db_saturated and long_running_query are absent, and the cause is a manual pool reduction from 40 to 4.
+[     triage] rule out node_disk_used_percent: unrelated (Log node disk pressure cannot cause user-facing 5xx per the runbook, and the 5xx is explained by DB_POOL_MAX being lowered from 40 to 4 (pool saturated, timeouts in logs).)
+[     triage] hypothesis: A manual kubectl change (chg-5521 by jdoe, 13 minutes before the page) lowered DB_POOL_MAX from 40 to 4 outside any deploy, saturating the shipping-api pool (active=4/max=4) and causing pool acquisition timeouts and 5xx while the database stays healthy. (93%)
+[     triage]   - DB_POOL_MAX 40->4 via kubectl chg-5521 13 min before page
+[     triage]   - pool active=4/max=4, wait p99 5.0s
+[     triage]   - pool timeout errors in logs
+[     triage]   - DB healthy (CPU 19%, 0 lock waits)
+[     triage]   - last deploy v4.2.0 two days earlier, did not touch pool
+[remediation] read triage's hypothesis from shared memory (INC-106 hypothesis (93%): A manual kubectl change (chg-5521 by jdoe, 1...)
+[remediation] CHOSEN   Revert the manual chg-5521 change by undoing the deployment to the revision just before it. This restores DB_POOL_MAX=40 on v4.2.0 and keeps the LABEL_PRINTER_V2 change in place.: The pool was lowered by a manual kubectl edit rather than a deploy, so undoing that revision restores the known-good config in the same way the rollbacks in INC-101 and INC-104 did, without hand-tuning the pool.
+[remediation] rejected Raise DB_POOL_MAX back to 40 by hand on the running deployment.: The runbook forbids hand-raising the pool during an incident because it hides the real change and drifts from git.
+[remediation] rejected Roll back shipping-api from v4.2.0 to v4.1.9.: The v4.2.0 deploy only changed LABEL_PRINTER_V2 and did not touch the pool, so rolling back to v4.1.9 would not address the cause and would add risk.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/shipping-api
+[remediation] verified: 5xx 12.1% -> 0.2%, pool wait p99 5000 -> 10 ms
+[ postmortem] postmortem stored as artifact sha256 b88f44ba8237
+[ postmortem] updated track record of learning:be2e417e: did not fit on INC-106
+[ postmortem] updated track record of learning:89cedb4a: did not fit on INC-106
+[ postmortem] proposed lesson: When 5xx coincides with pool timeouts in logs (waited 5000ms, active=max) while the DB is healthy (low CPU, no...
+[ postmortem] proposed lesson: Guardrail: restrict manual kubectl changes to production workload config (enforce changes through deploy pipel...
+
+[      human] lesson c19e3eb4 (proposed by the postmortem agent): Guardrail: restrict manual kubectl changes to production workload config (enforce changes through deploy pipelines/GitOp...
+[      human] lesson 0eb2b672 (proposed by the postmortem agent): When 5xx coincides with pool timeouts in logs (waited 5000ms, active=max) while the DB is healthy (low CPU, no lock wait...
+[      human] on-call engineer (demo auto-approve) approved 2 lessons -> memory_promote -> shared team knowledge
+
+[       meko] INC-107 opened: reports-api 5xx while the database is pegged (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 5 evidence artifacts in Meko (sha256 c4c32349, 3950a73f, dc48c0e1, 5a48d9e2, b05dfe28)
+[     triage] signals (claude): db_saturated, long_running_query, no_recent_deploy, pool_saturated, pool_timeouts_in_logs
+[     triage] context_search -> 4 runbook, 8 memory, 3 conversation, 3 learning
+[     triage] lesson learning:89cedb4a ACCEPTED: All five signature signals agree: db_saturated (CPU 91%, 23 lock waits), long_running_query (pid 77310 monthly-export DELETE running 940s and blocking inserts), pool_saturated (active=20/max=20), pool_timeouts_in_logs (Hikari 10000ms timeouts), and no_recent_deploy (the only deploy was ~9h earlier and changed PDF_RENDERER, which is unrelated to the DB or pool).
+[     triage] lesson learning:be2e417e rejected: The DB is not healthy (91% CPU, lock waits), the deploy config diff changes PDF_RENDERER rather than lowering the pool size, and the deploy was ~9h before the incident rather than minutes, so db_healthy, pool_lowered_by_deploy and recent_deploy are all absent.
+[     triage] lesson learning:0eb2b672 rejected: The pool and timeout symptoms agree, but the DB is saturated with lock waits rather than healthy, and there is no evidence of an out-of-band change lowering the pool size (the pool is blocked by a long DELETE), so db_healthy and pool_lowered_outside_deploy are absent.
+[     triage] hypothesis: The monthly-export DELETE (pid 77310, running 940s) holds a RowExclusiveLock on report_rows, so reports-api INSERTs wait on it, DB CPU rises, and the Hikari pool (20/20) exhausts as a victim, causing the 5xx errors; the 9h-old PDF_RENDERER deploy did not touch the pool and is unlikely to be involved. (86%)
+[     triage]   - DELETE on report_rows running 940s (pid 77310)
+[     triage]   - reports-api INSERTs blocked on RowExclusiveLock, 23 locks waiting
+[     triage]   - DB CPU 91% with pool active=max=20 and acquire p99 at 10s
+[     triage]   - Last deploy ~9h earlier, only PDF_RENDERER changed, no pool config change
+[     triage]   - Pool timeouts and 5xx started after DB CPU alert
+[remediation] read triage's hypothesis from shared memory (INC-107 hypothesis (86%): The monthly-export DELETE (pid 77310, runnin...)
+[remediation] CHOSEN   Gracefully cancel the runaway monthly-export DELETE (pid 77310) without resizing the Hikari pool. Then re-run the purge in small batches or off-peak.: The incident matches the learning:89cedb4a signature (DB saturated, long-running query, no pool-related recent change, pool at max with timeouts), so the pool is a victim and learning:89cedb4a prescribes cancelling the top query gracefully and batching the re-run.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): psql -c "SELECT pg_cancel_backend(77310);"  # not pg_terminate_backend; re-run later in batches, e.g. DELETE FROM report_rows WHERE ctid IN (SELECT ctid FROM report_rows WHERE month < '2026-01' LIMIT 5000); repeat off-peak
+[remediation] verified: 5xx 6.8% -> 0.3%, pool wait p99 10000 -> 18 ms
+[ postmortem] postmortem stored as artifact sha256 a901b38eb87a
+[ postmortem] updated track record of learning:89cedb4a: held on INC-107
+[ postmortem] updated track record of learning:be2e417e: did not fit on INC-107
+[ postmortem] started track record of learning:0eb2b672: did not fit on INC-107
+[ postmortem] no new lesson: INC-107 confirms learning:89cedb4a (evidence added, no duplicate)
+
+[       meko] INC-108 opened: catalog-api 5xx, pool timeouts after a deploy (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 8e30689b, b530b684, 3580d9b1, 3d18971e)
+[     triage] signals (claude): connection_leak_suspected, db_healthy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 2 runbook, 8 memory, 3 conversation, 2 learning
+[     triage] lesson learning:be2e417e rejected: db_healthy, pool_saturated, pool_timeouts_in_logs and recent_deploy (v7.4.0, 22 minutes earlier) all agree, but the config diff shows BULK_PRICE_IMPORT flipped to true and no pool size was lowered, so pool_lowered_by_deploy is missing; the leak trace in PriceImporter.importBatch points to a connection leak instead.
+[     triage] lesson learning:0eb2b672 rejected: db_healthy, pool_saturated and pool_timeouts_in_logs agree, but a recent deploy exists (v7.4.0 at 13:25) and no out-of-band pool reduction is evident, so no_recent_deploy and pool_lowered_outside_deploy are both absent.
+[     triage] rule out kafka_consumer_lag: unrelated (Analytics-consumer lag is not user-facing per the runbook, while the 5xx errors are explained by HikariPool exhaustion from a connection leak in PriceImporter after the v7.4.0 deploy, with a healthy DB.)
+[     triage] hypothesis: The v7.4.0 deploy enabled BULK_PRICE_IMPORT, and the new PriceImporter.importBatch code borrows DB connections without returning them, so the pool (30/30) is exhausted and requests time out with 5xx while the database stays healthy; the pool size was not changed. (85%)
+[     triage]   - Hikari leak detection triggered in PriceImporter.importBatch
+[     triage]   - BULK_PRICE_IMPORT false->true in v7.4.0 config_diff
+[     triage]   - pool active=30/max=30 unchanged, waiting 88-95
+[     triage]   - DB healthy (CPU 14%, 0 lock waits)
+[     triage]   - 5xx began ~20 min after deploy
+[remediation] read triage's hypothesis from shared memory (INC-108 hypothesis (85%): The v7.4.0 deploy enabled BULK_PRICE_IMPORT,...)
+[remediation] CHOSEN   Roll back catalog-api from v7.4.0 to v7.3.5. This reverts BULK_PRICE_IMPORT to false and restarts the pods, which releases the leaked connections.: No approved learning covers this connection leak, since the pool size was not lowered. The evidence points to the v7.4.0 flag flip, and a rollback both removes the leaking code path and clears the already-exhausted pool, as the INC-104 rollback did.
+[remediation] rejected Set BULK_PRICE_IMPORT back to false and restart the pods, keeping v7.4.0.: This is a narrower fix that also targets the leak, but it relies on the flag fully disabling PriceImporter.importBatch, and it is less proven than a full rollback.
+[remediation] rejected Increase the Hikari maximumPoolSize to absorb the load.: A leak would exhaust a larger pool as well, and the pool size was never the cause, so this only delays the failure.
+[remediation] rejected Look for and cancel long-running queries on the database.: The database is healthy (CPU 14%, 0 lock waits), so the INC-103 and INC-107 query-cancel remedies do not apply.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/catalog-api && kubectl rollout status deployment/catalog-api
+[remediation] verified: 5xx 8.4% -> 0.2%, pool wait p99 30000 -> 7 ms
+[ postmortem] postmortem stored as artifact sha256 0dd9568d0c97
+[ postmortem] updated track record of learning:be2e417e: did not fit on INC-108
+[ postmortem] updated track record of learning:0eb2b672: did not fit on INC-108
+[ postmortem] proposed lesson: When 5xx and 'Connection is not available' pool timeouts begin shortly after a deploy while the pool is pinned...
+[ postmortem] proposed lesson: Guardrail: treat Hikari leak-detection warnings and pool active==max with growing waiters as a canary/rollout ...
+
+[      human] lesson 717f2f5e (proposed by the postmortem agent): Guardrail: treat Hikari leak-detection warnings and pool active==max with growing waiters as a canary/rollout gate, so a...
+[      human] lesson c1ab3ad1 (proposed by the postmortem agent): When 5xx and 'Connection is not available' pool timeouts begin shortly after a deploy while the pool is pinned at max (a...
+[      human] on-call engineer (demo auto-approve) approved 2 lessons -> memory_promote -> shared team knowledge
+
+  incident  service        steps model calls  tokens in  wall s illus. min  reused lesson       rejected
+  INC-101   checkout-api      13           5      7,864    19.1         33  -                          0
+  INC-102   payments-api      14           5      6,372    15.6         14  learning:be2e417e          0
+  INC-103   orders-api        15           6     11,740    23.1         34  -                          1
+  INC-104   inventory-api     14           5      7,111    16.9         14  learning:be2e417e          1
+  INC-105   search-api        14           5      7,302    21.0         14  learning:be2e417e          1
+  INC-106   shipping-api      15           6     13,326    27.6         34  -                          2
+  INC-107   reports-api       14           5      8,360    29.7         14  learning:89cedb4a          2
+  INC-108   catalog-api       15           6     13,284    26.7         34  -                          2
+  ledger: yugabytedb (PostgreSQL 15.12-YB-2026.1.3.3-b0). Tokens: measured by the model API. Wall seconds: measured. Minutes: illustrative, a fixed cost per step type.
+  Meko datapack_metrics: 24 searches over a 53,663-token datapack; Meko's estimate 117,000 tokens sent, 711,000 saved (86%) against sending the whole knowledge base; relevance 61% high or mid
+  lesson checks: 13 | correct accepts 4 | correct rejects 9 | wrong accepts 0 | missed accepts 0
+  incidents: correctly not reused 4 (101, 103, 106, 108) | correct reuse 4 (102, 104, 105, 107) | diagnosis right 8/8
+
+[    auditor] why did triage NOT reuse the pool lesson on INC-106?
+Decision #4 of INC-106: the triage agent checked each approved team lesson against the evidence.
+
+  It was given:   2 approved lessons + detected signals: db_healthy, no_recent_deploy,
+                  pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs
+  It decided:     no approved lesson matches this incident
+  Because:        A lesson is reused only when every part of its pattern is present. A near-miss is
+                  rejected and the reason is recorded.
+  It relied on:
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show 'timeout acquiring connection from pool' with active=max, and the DB is healthy (low CPU, no lock wa...
+    - approved team lesson (learning:89cedb4a-1d): When 5xx and pool timeouts (active=max) coincide with high DB CPU, lock waits and a long-running query, with no meaningful recent change (only a LOG_L...
+  Lesson check:   learning:be2e417e-ec REJECTED: db_healthy, pool_saturated and
+                  pool_timeouts_in_logs agree, but the pool was lowered by a manual kubectl change
+                  (chg-5521) 13 minutes before the alert rather than by a deploy, and the only
+                  deploy (v4.2.0) was two days earlier and changed LABEL_PRINTER_V2, so
+                  pool_lowered_by_deploy and recent_deploy are missing.
+    its track record when checked (Meko memory history):
+      v1 ADD 2026-12-17T04:13:48: INC-102 (payments-api) held
+      v2 UPDATE 2026-12-17T04:14:11: INC-103 (orders-api) did not fit, lacks db_healthy, pool_lowered_by_deploy, recent_deploy
+      v3 UPDATE 2026-12-17T04:14:29: INC-104 (inventory-api) held
+      v4 UPDATE 2026-12-17T04:14:50: INC-105 (search-api) held
+  Lesson check:   learning:89cedb4a-1d REJECTED: pool_saturated, pool_timeouts_in_logs and
+                  no_recent_deploy agree, but the DB is healthy (pg_cpu 19%, 0 lock waits) so
+                  db_saturated and long_running_query are absent, and the cause is a manual pool
+                  reduction from 40 to 4.
+    its track record when checked (Meko memory history):
+      v1 ADD 2026-12-17T04:14:29: INC-104 (inventory-api) did not fit, lacks db_saturated, long_running_query, no_recent_deploy
+      v2 UPDATE 2026-12-17T04:14:50: INC-105 (search-api) did not fit, lacks db_saturated, long_running_query, no_recent_deploy
+  Next step:      investigate from scratch
+  Cost:           1898 model input tokens, 280 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash af30e01c5a943e6f... chained to the previous decision
+  Meko record:    conversation 7fda08eb45f34d448d2c91794c62f177, message a9020c064f2406bd9540d096d5b27dd3
+
+[       meko] Meko tool calls this run: 514 (23 distinct tools)

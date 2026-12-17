@@ -2,38 +2,60 @@
 
 **SRE agents that show their work, and never solve the same incident twice.**
 
-[![Meko context](https://raw.githubusercontent.com/yugabyte/meko/main/assets/badges/meko-context.svg)](https://mekodata.ai)
+[![ci](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml/badge.svg)](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml) [![Meko context](https://raw.githubusercontent.com/yugabyte/meko/main/assets/badges/meko-context.svg)](https://mekodata.ai)
 
 Built for ContextCon "Remember Everything". Themes: **Show Your Work** (auditability), with **Never Solve It Twice** as the payoff. Built on **Meko** for context and **YugabyteDB** for the incident ledger.
 
-Demo video (3:15): [youtu.be/gB_J8a3tBmA](https://youtu.be/gB_J8a3tBmA) (mp4 on the [v2.0 release](https://github.com/kartikey54/incident-trail/releases/tag/v2.0)) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf)
+Demo video (3:26): [incident-trail-demo-v3.mp4 (v3.0 release)](https://github.com/kartikey54/incident-trail/releases/download/v3.0/incident-trail-demo-v3.mp4) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
+
+![Same error, different cause: the lesson is accepted on the repeat and rejected on the look-alike](docs/hero.png)
 
 ---
 
 ## Can you explain why the agent rolled back production, in under two minutes?
 
-With IncidentTrail you can. Every decision is a Meko conversation turn with what the agent was given, what it decided, why, the exact context it relied on, the evidence hashes, the human sign-off and what it cost. One command turns any decision into plain English:
+With IncidentTrail you can. Every decision is a Meko conversation turn with what the agent was given, what it decided, why, the exact context it relied on, the evidence hashes, the human sign-off and what it cost. One command turns any decision into plain English. Here an auditor asks why triage did **not** reuse the team's pool lesson on INC-106, where the error text was the same:
 
 ```
-$ python3 -m incident_trail explain INC-102 6
-Decision #6 of INC-102: the remediation agent chose a fix.
+$ python3 -m incident_trail explain INC-106 4
+Decision #4 of INC-106: the triage agent checked each approved team lesson against the evidence.
 
-  It decided:     chosen: Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores
-                  maximumPoolSize to 40, as prescribed by the approved learning for this cause
+  It was given:   2 approved lessons + detected signals: db_healthy, no_recent_deploy,
+                  pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs
+  It decided:     no approved lesson matches this incident
+  Because:        A lesson is reused only when every part of its pattern is present. A near-miss is
+                  rejected and the reason is recorded.
   It relied on:
-    - shared memory (memory:9bebfef9-4a8c): INC-102 hypothesis (96%): Deploy v3.2.0 cut
-      spring.datasource.hikari.maximumPoolSize from 40 to 4, saturating the HikariCP pool ...
-    - approved team lesson (learning:414e54b8-f5): When 5xx errors begin shortly after a deploy, logs show
-      'timeout acquiring connection from pool' with active equal to max, and the database is healthy ...
-  Human sign-off: APPROVED by on-call engineer (--yes)
-  Cost:           1199 model input tokens, 201 output (measured by the model API); model claude-sonnet-5-5
-  Integrity:      turn hash ce5ff34cf8469627... chained to the previous decision
-  Meko record:    conversation d6f3fc4451c7972813e4a35d069f66dc, message a6da4d00fcf7046ea1e9f4bf60e934a8
+    - approved team lesson (learning:be2e417e-ec): When 5xx spikes minutes after a deploy, logs show 'timeout acquiring connection from pool' with active=max, and the DB is healthy (low CPU, no lock wa...
+    - approved team lesson (learning:89cedb4a-1d): When 5xx and pool timeouts (active=max) coincide with high DB CPU, lock waits and a long-running query, with no meaningful recent change (only a LOG_L...
+  Lesson check:   learning:be2e417e-ec REJECTED: db_healthy, pool_saturated and
+                  pool_timeouts_in_logs agree, but the pool was lowered by a manual kubectl change
+                  (chg-5521) 13 minutes before the alert rather than by a deploy, and the only
+                  deploy (v4.2.0) was two days earlier and changed LABEL_PRINTER_V2, so
+                  pool_lowered_by_deploy and recent_deploy are missing.
+    its track record when checked (Meko memory history):
+      v1 ADD 2026-12-17T04:13:48: INC-102 (payments-api) held
+      v2 UPDATE 2026-12-17T04:14:11: INC-103 (orders-api) did not fit, lacks db_healthy, pool_lowered_by_deploy, recent_deploy
+      v3 UPDATE 2026-12-17T04:14:29: INC-104 (inventory-api) held
+      v4 UPDATE 2026-12-17T04:14:50: INC-105 (search-api) held
+  Lesson check:   learning:89cedb4a-1d REJECTED: pool_saturated, pool_timeouts_in_logs and
+                  no_recent_deploy agree, but the DB is healthy (pg_cpu 19%, 0 lock waits) so
+                  db_saturated and long_running_query are absent, and the cause is a manual pool
+                  reduction from 40 to 4.
+    its track record when checked (Meko memory history):
+      v1 ADD 2026-12-17T04:14:29: INC-104 (inventory-api) did not fit, lacks db_saturated, long_running_query, no_recent_deploy
+      v2 UPDATE 2026-12-17T04:14:50: INC-105 (search-api) did not fit, lacks db_saturated, long_running_query, no_recent_deploy
+  Next step:      investigate from scratch
+  Cost:           1898 model input tokens, 280 output (measured by the model API); model claude-sonnet-5-5
+  Integrity:      turn hash af30e01c5a943e6f... chained to the previous decision
+  Meko record:    conversation 7fda08eb45f34d448d2c91794c62f177, message a9020c064f2406bd9540d096d5b27dd3
 ```
+
+The track record under each lesson is Meko's own memory history: one memory per lesson, updated after every incident that checked it.
 
 ## The story
 
-It is 2 PM. `checkout-api` starts returning 5xx. On-call asks an AI agent, it finds the cause, someone rolls back. A week later `payments-api` breaks the same way. Nobody remembers, and the investigation starts from zero. Then `orders-api` throws the *same* pool timeout errors for a completely different reason, and a careless memory would roll back the wrong thing.
+It is 2 PM. `checkout-api` starts returning 5xx: a deploy cut its connection pool. On-call asks an AI agent, it finds the cause, someone rolls back. A week later `payments-api` breaks the same way, and nobody remembers. Later `orders-api`, `shipping-api` and `catalog-api` throw the *same* pool timeout errors for three different reasons. A careless memory would roll back the wrong thing three times.
 
 And when the auditor asks *"why did the agent roll back production?"*, the only answer is a chat log nobody saved.
 
@@ -42,66 +64,160 @@ IncidentTrail runs three agents (triage, remediation, postmortem) on one shared 
 1. **Three agents, one memory.** The agents hand work to each other through Meko memory, not through code.
 2. **Every decision is traced** as a Meko conversation turn, with a hash chained to the previous turn so later edits show up.
 3. **Humans approve what matters.** Production changes need an on-call approval. Lessons need a human review before they become team knowledge.
-4. **The team learns, carefully.** Approved lessons are promoted to collective memory. Before reusing one, triage checks it against the evidence and writes down why it fits, or why it does not.
+4. **The team learns, carefully.** Approved lessons are promoted to collective memory. Before reusing one, triage checks it against the evidence and writes down why it fits, or why it does not. Each lesson keeps a track record that grows with every incident.
 5. **Anyone can audit it.** A separate process rebuilds the decision log from Meko alone, re-hashes the evidence and explains any decision. Any MCP client can ask the same datapack questions.
 
-## Results: a fair A/B over four incidents
+## Results
 
-Same agents, same runbooks, same incidents, same model (Claude Sonnet 5.5). The only difference: in the **with lessons** arm a human approved the lessons and Meko promoted them; in the **control** arm the lessons were written but never promoted. Run it yourself with `python3 -m incident_trail --model claude benchmark`.
+Eight synthetic incidents over six weeks: four repeats (on four services and three client libraries: HikariCP, SQLAlchemy and pgx; one of them a repeat of the *second* lesson), three look-alikes that show the same pool errors for a different reason, and the first incident. Each incident file has a ground-truth cause that the agents never see; it is only used for scoring.
 
-| Incident | What it is | Sim. minutes to mitigate (with / control) | Model input tokens, measured (with / control) | What memory did |
+**Were the lessons used correctly?** Scored in SQL against the ground truth (`python3 -m incident_trail scores`), 3 runs with Claude Sonnet 5.5:
+
+| | Run 1 | Run 2 | Run 3 | All runs |
 |---|---|---|---|---|
-| INC-101 `checkout-api` | first time: a deploy lowered `DB_POOL_MAX` | 32 / 32 | 6,150 / 6,090 | nothing to reuse yet; 2 lessons proposed and approved |
-| INC-102 `payments-api` | repeat, other service, Hikari config key | **13 / 32** | **5,695 / 7,143** (-20%) | lesson accepted; alert triage and option weighing skipped |
-| INC-103 `orders-api` | **look-alike**: same pool timeouts, but a runaway batch query | 33 / 32 | 10,180 / 9,395 (+8%) | **lesson rejected, with the reason**; correct fix (terminate the session, not roll back) |
-| INC-104 `inventory-api` | repeat, Python stack, new log text | **13 / 32** | **6,008 / 9,056** (-34%) | lesson accepted again; no duplicate lesson written |
-| Total | | 91 / 128 | 28,033 / 31,684 (-12%) | 0 wrong reuses, 0 duplicate lessons, 0 model fallbacks |
+| Lesson checks made | 13 | 13 | 12 | 38 |
+| Right lesson accepted (repeat) | 4 | 4 | 4 | 12 |
+| Lesson correctly rejected (look-alike, other cause, or guardrail) | 9 | 9 | 8 | 26 |
+| **Wrong lesson accepted** | **0** | **0** | **0** | **0** |
+| **Fitting lesson missed** | **0** | **0** | **0** | **0** |
 
-The look-alike is the point. Pool timeout errors appear in INC-103 too, and the pool lesson comes back on the first search. The triage agent checks it, sees a saturated database, 37 lock waits and no recent deploy, and rejects it in writing:
+The number of checks varies by one because `context_search` returned one approved lesson fewer in one run.
 
-![The lesson rejection in the audit report](docs/screenshots/audit-inc103-match.png)
+Incident outcomes over all 3 runs: correct reuse: INC-102, INC-104, INC-105, INC-107; correctly not reused: INC-101, INC-103, INC-106, INC-108.
 
-Raw results: [docs/benchmark-claude.json](docs/benchmark-claude.json) and the reproducible rule-engine run [docs/benchmark-rules.json](docs/benchmark-rules.json) (same shape: 13 vs 32 minutes on repeats, lesson rejected on the look-alike, 12,984 vs 15,386 estimated tokens).
+**What did it cost?** A fair A/B: same agents, runbooks, incidents and model. In the **with lessons** arm a human approved the lessons and Meko promoted them; in the **control** arm the lessons were written but never promoted. Model input tokens are the API's own counts; mean over 3 runs, with the range in brackets.
 
-## Built on YugabyteDB
+| Incident | What it is | Model input tokens, with lessons | Control | Change | Model calls (with / control) |
+|---|---|---|---|---|---|
+| INC-101 | first: deploy lowered DB_POOL_MAX | 7,538 (7,420-7,637) | 7,788 (7,725-7,870) | -3% | 5 / 5 |
+| INC-102 | repeat: Hikari config key | **6,400 (6,286-6,484)** | 8,395 (8,370-8,426) | **-24%** | 5 / 5 |
+| INC-103 | look-alike: runaway batch query | 11,778 (11,641-11,863) | 10,950 (10,935-10,964) | +8% | 6 / 5 |
+| INC-104 | repeat: Python, new log text | **7,127 (7,055-7,185)** | 10,829 (10,787-10,897) | **-34%** | 5 / 5 |
+| INC-105 | repeat: Go pgxpool, raw metrics | **7,320 (7,299-7,360)** | 11,662 (11,420-11,900) | **-37%** | 5 / 5 |
+| INC-106 | look-alike: pool cut by hand, no deploy | 13,453 (13,313-13,614) | 11,639 (11,504-11,803) | +16% | 6 / 5 |
+| INC-107 | repeat of the INC-103 lesson | **8,123 (7,993-8,206)** | 11,990 (11,756-12,454) | **-32%** | 5 / 5 |
+| INC-108 | look-alike: connection leak | 13,620 (13,160-14,171) | 10,979 (10,771-11,148) | +24% | 6 / 5 |
+| **Repeats** (102, 104, 105, 107) | | **28,970** | 42,876 | **-32%** | |
+| All eight | | 75,359 (74,979-75,873) | 84,231 (83,477-85,151) | -11% | |
 
-The incident ledger runs on **YugabyteDB** (YSQL, local `yugabyted`, version 2026.1.3.3). Meko holds the meaning; YugabyteDB holds the numbers an SRE lead queries, and every row points at the Meko message that explains it. This is the auditor's question as one SQL join (`python3 -m incident_trail audit-sql`):
+The look-alikes are the point. On INC-106 a person lowered the pool by hand with `kubectl`, two days after the last deploy. The pool lesson comes back on the first search; triage checks it, sees no recent deploy and a hand-made config change, and rejects it in writing. The fix is to undo that hand change, not to roll back a deploy that had nothing to do with it.
 
-```sql
+Raw results: [docs/benchmark-claude.json](docs/benchmark-claude.json) (every run, every incident). The rule engine gives the same lesson decisions on every run: [docs/benchmark-rules.json](docs/benchmark-rules.json). The samples on this page (explain, SQL, lesson, ask) come from one recorded Claude demo run: [docs/demo-claude.txt](docs/demo-claude.txt).
+
+## Built on YugabyteDB, blended into Meko
+
+The incident ledger runs on **YugabyteDB** (YSQL, local `yugabyted` 2026.1.3.3). It works both ways:
+
+- **SQL points at Meko.** Every ledger row (incident, decision, lesson, lesson check) carries the Meko conversation or message id that explains it. The auditor's question is one join (`python3 -m incident_trail audit-sql`):
+
+```
+$ python3 -m incident_trail audit-sql
 SELECT i.incident_id, i.service, a.summary AS approval, i.minutes_to_mitigate AS sim_min,
        i.model_tokens_in AS tokens_in, COALESCE(i.known_pattern, '-') AS reused_lesson,
        p.summary AS plan, p.meko_message_id AS plan_message, a.meko_message_id AS approval_message
 FROM it_incidents i
 JOIN it_decisions a ON a.arm = i.arm AND a.incident_id = i.incident_id AND a.step = 'approval'
 JOIN it_decisions p ON p.arm = i.arm AND p.incident_id = i.incident_id AND p.step = 'plan'
-WHERE i.arm = 'main' ORDER BY i.incident_id
+WHERE i.arm = 'main'
+ORDER BY i.incident_id
+
+  INC-102  payments-api   APPROVED by on-call engineer (--yes)
+           plan: chosen: Roll back payments-api from v3.2.0 to v3.1.4, which restores maximumPoolSize=40 (kubectl rol
+           14 sim. min, 6,372 model tokens, reused lesson learning:be2e417e; Meko messages: plan 65e129c4, approval c64e6f60
+  INC-106  shipping-api   APPROVED by on-call engineer (--yes)
+           plan: chosen: Revert the manual chg-5521 change by undoing the deployment to the revision just before it. 
+           34 sim. min, 13,326 model tokens, reused lesson -; Meko messages: plan 55ea32ac, approval 65ebe4d0
+  INC-107  reports-api    APPROVED by on-call engineer (--yes)
+           plan: chosen: Gracefully cancel the runaway monthly-export DELETE (pid 77310) without resizing the Hikari 
+           14 sim. min, 8,360 model tokens, reused lesson learning:89cedb4a; Meko messages: plan 6a8149f8, approval c70455d8
+  ... (8 rows, one per incident)
+  (yugabytedb: PostgreSQL 15.12-YB-2026.1.3.3-b0)
 ```
 
+- **Meko reads the SQL.** After every incident, a summary computed from the ledger (incidents per diagnosed cause, how fast, which lesson was reused) is uploaded to the Meko knowledge base, replacing the previous one. So one `context_search` answers a numbers question next to the decisions themselves:
+
 ```
-  INC-102  payments-api   APPROVED by on-call engineer (--yes)
-           plan: chosen: Roll back payments-api from v3.2.0 to the previous version v3.1.4, which restores maximumPoo
-           13 sim. min, 5,180 model tokens, reused lesson learning:414e54b8; Meko messages: plan a6da4d00, approval a1cf0a5d
-  INC-103  orders-api     APPROVED by on-call engineer (--yes)
-           plan: chosen: Terminate the runaway nightly-reconcile session (pid 48121) that holds row locks and blocks
-           33 sim. min, 10,147 model tokens, reused lesson -; Meko messages: plan 7be5e9a8, approval 7cd93117
-  (yugabytedb: PostgreSQL 15.12-YB-2026.1.3.3-b0)
+$ python3 -m incident_trail ask "how many incidents came from a pool cut in a deploy, and how fast were they fixed?"
+[    auditor] Q: how many incidents came from a pool cut in a deploy, and how fast were they fixed?
+  MEMORY    INC-106 hypothesis (93%): A manual kubectl change (chg-5521 by jdoe, 13 minutes before the page) lowered DB_POOL_MAX from 40 to 4 outside any deploy, 
+            memory:86b69247 by triage-agent in conversation 7fda08eb
+  MEMORY    INC-101 hypothesis (96%): The v2.14.0 deploy at 14:02Z lowered DB_POOL_MAX from 50 to 5, so the checkout-api pool saturated (active=5, max=5) and requ
+            memory:8322d495 by triage-agent in conversation ec577444
+  LEDGER    Incident ledger > pool_lowered_by_deploy: 4 incidents, a lesson reused in 3 of 4, mean 19 illustrative minutes and 7,162 model input tokens  Incidents: INC-101 (checkout-api), INC-102 (payments-api), INC-104 (inventory-a
+            kb:bddba248
+  LEDGER    Incident ledger > pool_lowered_outside_deploy: 1 incident, a lesson reused in 0 of 1, mean 34 illustrative minutes and 13,326 model input tokens  Incidents: INC-106 (shipping-api).  - INC-106 shipping-api: mitigated, 34 
+            kb:b97d6623
+  ... (decisions and runbooks too)
+[       meko] context_search token estimate: 4000 sent, 36000 saved
+```
+
+- **The scores are SQL.** `scores` joins `it_lesson_checks` to `it_lessons` and `it_incidents` to count right and wrong lesson decisions. `lesson <id>` joins the ledger's citations to Meko's memory history:
+
+```
+$ python3 -m incident_trail lesson be2e
+[    auditor] lesson learning:be2e417e from INC-101 (proposed by postmortem-agent, approved by a human)
+    When 5xx spikes minutes after a deploy, logs show 'timeout acquiring connection from pool' with active=max,
+    and the DB is healthy (low CPU, no lock waits), check the config diff for a lowered pool size; rolling back to
+    the prior version that restores DB_POOL_MAX=50 resolved it [M0][M1]. Signature: db_healthy +
+    pool_lowered_by_deploy + pool_saturated + pool_timeouts_in_logs + recent_deploy.
+[    auditor] track record: 7 versions in Meko memory history
+    v1 ADD 2026-12-17T04:13:48: INC-102 (payments-api) held
+    v2 UPDATE 2026-12-17T04:14:11: INC-103 (orders-api) did not fit, lacks db_healthy, pool_lowered_by_deploy, recent_deploy
+    v3 UPDATE 2026-12-17T04:14:29: INC-104 (inventory-api) held
+    v4 UPDATE 2026-12-17T04:14:50: INC-105 (search-api) held
+    v5 UPDATE 2026-12-17T04:15:19: INC-106 (shipping-api) did not fit, lacks pool_lowered_by_deploy, recent_deploy
+    v6 UPDATE 2026-12-17T04:15:51: INC-107 (reports-api) did not fit, lacks db_healthy, pool_lowered_by_deploy, recent_deploy
+    v7 UPDATE 2026-12-17T04:16:18: INC-108 (catalog-api) did not fit, lacks pool_lowered_by_deploy
+[    auditor] 7 checks, 3 accepted; 30 decisions cite it (SQL ledger -> Meko message)
+    INC-102  ACCEPTED  Every signal in learning:be2e417e's signature is present: 5xx spiked 8 minutes after the v3.2.0
+    INC-103  rejected  Only the pool_saturated and pool_timeouts_in_logs signals agree (active=30, max=30, pool timeou
+    INC-104  ACCEPTED  Every signal in learning:be2e417e's signature is present here: db_healthy (DB CPU 18%, 0 lock w
+    INC-105  ACCEPTED  Every signal in learning:be2e417e's signature is present: the deploy v0.31.0 landed 15 minutes 
+    INC-106  rejected  db_healthy, pool_saturated and pool_timeouts_in_logs agree, but the pool was lowered by a manua
+    INC-107  rejected  The DB is not healthy (91% CPU, lock waits), the deploy config diff changes PDF_RENDERER rather
+    INC-108  rejected  db_healthy, pool_saturated, pool_timeouts_in_logs and recent_deploy (v7.4.0, 22 minutes earlier
+    ... and the 30 decisions that cite it, each with its Meko message id
 ```
 
 The same code runs on plain Postgres, and on SQLite when `DATABASE_URL` is not set.
 
 ## One memory, any client
 
-The agents are Python, but the datapack is plain Meko, so an off-the-shelf MCP client can read the same context. `scripts/ask-with-claude-code.sh` points Claude Code at Meko (MCP only, no other tools) and asks why `payments-api` was rolled back. Its answer ([docs/claude-code-answer.txt](docs/claude-code-answer.txt)), built only from Meko:
+The agents are Python, but the datapack is plain Meko, so an off-the-shelf MCP client can read the same context. `scripts/ask-with-claude-code.sh` points Claude Code at Meko (MCP only, no other tools) and asks about the look-alike. Its answer ([docs/claude-code-answer.txt](docs/claude-code-answer.txt)), built only from Meko, cites the same message ids, and even the lesson's track record memory:
 
-> **Why:** The payments-api v3.2.0 deploy cut Hikari `maximumPoolSize` from 40 to 4 ... Triage hypothesis is memory 9bebfef9 (INC-102, 96% confidence). We rolled back to v3.1.4.
-> **Approved by:** The on-call engineer ... (message a1cf0a5d) ...
-> **Lesson reused:** `learning:414e54b8-...` ... Remediation chose the rollback "as prescribed by the approved learning" (message a6da4d00).
+Asked "for INC-106 on shipping-api, why did the agents not roll back the deploy, which lesson did they reject and why, and who approved the fix?":
+
+> - **No version rollback:** the v4.2.0 deploy was two days old and only changed LABEL_PRINTER_V2, not the pool. Rolling back to v4.1.9 would not fix the cause and would add risk (msg `55ea32ac`).
+> - **Actual cause:** a manual kubectl change, chg-5521 by jdoe, lowered DB_POOL_MAX from 40 to 4 thirteen minutes before the page. The database itself was healthy (memory `86b69247`, 93% confidence).
+> - **Fix:** `kubectl rollout undo` back to the revision just before chg-5521. That restored DB_POOL_MAX=40 and kept v4.2.0. 5xx errors fell from 12.1% to 0.2% (memory `dee923de`, msg `102c600a`).
+> - **Rejected lesson:** `learning:be2e417e` (pool lowered by a deploy, so roll back). It did not fit because the incident lacked its `pool_lowered_by_deploy` and `recent_deploy` signals (memory `03511137`, msg `db3f9d34`). The runaway-query lesson `learning:89cedb4a` also failed to match (memory `c6aa0a2b`).
+> - **Also rejected:** raising the pool to 40 by hand, because the runbook forbids it during an incident (msg `55ea32ac`).
+> - **Approved by:** the on-call engineer (`--yes`) (msg `65ebe4d0`, memory `dee923de`).
+
+## Meko's own memory extractor, behind the same human gate
+
+`seed` gives the datapack extraction instructions for SRE traces (`meko memory-extractor datapack incident-trail --instructions ...`). With Meko's extractor turned on (`meko memory-extractor use claude`), `extract INC-103` asks Meko to pull lesson candidates out of the agents' conversations. Each candidate points at the exact message it came from, and it waits for the same human review as the agents' own proposals (`learnings INC-103 --approve <id> --reject <id>`). From our recorded runs:
+
+```
+# An earlier recorded run (before INC-105..108 existed): `meko memory-extractor run` read 51 turns
+# in 14 conversations and extracted 5 memories. Two of them, as listed for review:
+  123549d0  from remediation-agent message 25de0f11: Guardrail from INC-103 (orders-api): when the database is
+            saturated by a long-running query and there is no recent deploy, do not roll back the service (it
+            would not release the locks) and do not raise the connection pool size. Terminate the runaway
+            session instead.
+  8f1e7e59  from triage-agent message 9b7190f9: INC-105 (orders-api): the non-paging alert db_cpu_high was
+            judged related to the incident. The kafka_consumer_lag alert was judged unrelated ...
+# The second one names the wrong incident: the message it points at is INC-103's triage. The reviewer can
+# see that from the message id, and rejects it. A later run over 118 turns extracted nothing new.
+```
+
+Extraction runs on Meko's schedule through Claude Code, so the demo and the benchmark do not depend on it.
 
 ## Screenshots
 
-| INC-103 in Meko: the lesson check is a traced turn | Meko collective memory: lessons a human approved |
+| INC-106 in Meko: the lesson check is a traced turn | Track records: Meko memories updated after each incident |
 |---|---|
-| ![INC-103 triage conversation in Meko](docs/screenshots/meko-inc103-lesson-rejected.png) | ![Collective memory](docs/screenshots/meko-collective-lessons.png) |
+| ![INC-106 triage conversation in Meko](docs/screenshots/meko-inc106-triage.png) | ![Track record memories](docs/screenshots/meko-track-records.png) |
 
 ## Architecture
 
@@ -115,22 +231,25 @@ flowchart LR
     end
 
     subgraph meko["Meko datapack: incident-trail"]
-        KB[("Knowledge base<br/>runbooks + promoted lessons")]
-        MEM[("Memory<br/>hypotheses, outcomes, proposed lessons")]
+        KB[("Knowledge base<br/>runbooks, promoted lessons,<br/>ledger summary")]
+        MEM[("Memory<br/>hypotheses, outcomes,<br/>lesson track records (+ history)")]
         CONV[("Conversations<br/>one per agent per incident<br/>= decision traces")]
         ART[("Artifacts<br/>evidence + postmortems, by sha256")]
+        EXT["Meko memory extractor<br/>(SRE instructions)"]
     end
 
-    T -- "artifact_put, context_search, memory_add" --> meko
-    R -- "memory_search + filters, context_search, memory_add" --> meko
-    P -- "memory_search + filters, artifact_put, memory_add" --> meko
+    T -- "artifact_put, context_search, memory_search, memory_add" --> meko
+    R -- "memory_search + filters, context_search, knowledgebase_search" --> meko
+    P -- "memory_add, memory_update (track records), artifact_put" --> meko
     H -- "memory_promote (per lesson)" --> MEM
-    T & R & P -- "conversation_add_message<br/>(input, output, reasoning, plan, citations, lesson checks, evidence, tokens)" --> CONV
+    T & R & P -- "conversation_add_message<br/>(input, output, reasoning, plan, citations, signals, lesson checks, evidence, tokens)" --> CONV
+    CONV -.-> EXT -. "candidates, human-reviewed" .-> MEM
 
-    YB[("YugabyteDB ledger (YSQL)<br/>incidents, decisions<br/>each row points at a Meko message")]
+    YB[("YugabyteDB ledger (YSQL)<br/>incidents, decisions, lessons, lesson checks<br/>each row points at a Meko message")]
     T & R & P --> YB
+    YB -- "SQL summary -> knowledgebase_upload_file" --> KB
 
-    AUD["Auditor process<br/>replay · explain · ask · resume"] -- "conversation_get, artifact_get, context_search" --> meko
+    AUD["Auditor process<br/>replay · explain · ask · lesson · scores"] -- "conversation_get, artifact_get,<br/>context_search, memory history" --> meko
     CC["Any MCP client<br/>(Claude Code)"] -- "MCP" --> meko
 ```
 
@@ -138,41 +257,41 @@ flowchart LR
 
 | Meko part | In IncidentTrail |
 |---|---|
-| **Knowledge** | 7 runbooks uploaded with `knowledgebase_upload_file`; indexing is awaited and a timeout is an error, not a silent pass. |
+| **Knowledge** | 8 runbooks uploaded with `knowledgebase_upload_file`; indexing is awaited and a timeout is an error. Runbook-only lookups (ruling out noisy alerts) use `knowledgebase_search`. |
 | **Memory** | Triage writes its hypothesis with `memory_add` (metadata: incident, kind, cause type, signals, matched lesson). Remediation and postmortem read it back with `memory_search` and metadata `filters`. No hand-off in code. |
-| **Learning** | The postmortem agent proposes lessons, each built from that incident's own evidence and tagged with a symptom signature. A human approves or rejects each one (`learnings INC-103 --approve <id> --reject <id>`). `memory_promote` makes the approved ones collective memory. |
-| **Sharing context to improve it** | Triage runs `context_search` twice (the page as written, and the symptoms as named signals). Each approved lesson that comes back is checked against the evidence and accepted or rejected, with the reason traced. |
-| **Conversations + decision traces** | One conversation per agent per incident, plus one per human review. Each step is a `conversation_add_message` with `input`, `output`, `reasoning`, `plan` and metadata: citations with their text, lesson checks, evidence hashes, model tokens, and a hash over all of it chained to the previous turn. |
-| **Artifacts** | Alerts, logs, deploys, metrics and the postmortem, stored with `artifact_put`; the auditor re-fetches each with `artifact_get` and re-hashes it. |
-| **Datapacks** | One datapack per team; the benchmark keeps two side by side. |
-| **Postgres** | The incident ledger on YugabyteDB YSQL. |
-| **Metrics** | `report` adds Meko's own `datapack_metrics` (searches, context size, Meko's token-savings estimate, relevance). If the Meko server offers `track_token_usage`, every model call reports its measured tokens through it. |
+| **Learning** | The postmortem agent proposes lessons with a symptom signature. A human approves or rejects each one; `memory_promote` makes the approved ones collective memory. Every approved lesson gets a **track record**: one memory the postmortem agent keeps current with `memory_update` after each incident that checked it, so Meko's memory history shows where the lesson held and where it did not. Meko's own extractor can propose candidates too (above). |
+| **Sharing context to improve it** | Triage runs `context_search` twice (the page as written, and the symptoms as named signals). Each approved lesson that comes back is checked against the evidence, with its track record, and accepted or rejected with the reason traced. Claude Code reads the same datapack over MCP. |
+| **Conversations + decision traces** | One conversation per agent per incident, plus one per human review. Each step is a `conversation_add_message` with `input`, `output`, `reasoning`, `plan` and metadata: citations with their text, signals (model and code detector), lesson checks, evidence hashes, model tokens, and a hash over all of it chained to the previous turn. |
+| **Artifacts** | Alerts, logs, deploys, config audit, raw Prometheus metrics, `pg_stat_activity` and the postmortem, stored with `artifact_put`; the auditor re-fetches each with `artifact_get` and re-hashes it. |
+| **Datapacks** | One datapack per team; the benchmark keeps two side by side and records `datapack_metrics` for each. |
+| **Postgres** | The ledger on YugabyteDB YSQL, blended both ways (above). |
+| **Metrics** | `report` and the benchmark add Meko's own `datapack_metrics` (searches, context size, Meko's token-savings estimate, relevance). If the Meko server offers `track_token_usage`, every model call reports its measured tokens through it. |
 
-A full demo run makes about 190 Meko calls across 17 tools.
+A full demo run makes about 510 Meko calls across 22 MCP tools, plus Meko's memory-history endpoint.
 
 ## Quick start
 
-You need Python 3.9+ and Meko. The core uses only the standard library.
+You need Python 3.9+ and Meko. The core uses only the standard library. The [CI workflow](.github/workflows/ci.yml) runs exactly these steps on a fresh Linux machine.
 
 ```sh
-# 1. Meko, locally (Apple Silicon Mac or Linux)
+# 1. Meko, locally (Apple Silicon Mac or Linux). The installer starts it.
 curl -fsSL https://mekodata.ai/install.sh | sh
-meko start                      # starts Meko and its context engine; check with `meko status`
+meko status                 # wait for "Context engine ready"
 
 # 2. IncidentTrail
 git clone https://github.com/kartikey54/incident-trail && cd incident-trail
 python3 -m incident_trail doctor   # 1-2 s: Meko, context engine, indexing, ledger
-python3 -m incident_trail demo     # about 10 s with the rule engine
+python3 -m incident_trail demo     # about 30 s with the rule engine
 ```
 
-`doctor` (also run at the start of `demo` and `benchmark`) stops with one plain sentence when something is wrong, for example when Meko runs without its context engine.
+If you stop Meko and start it again, start it from its real path: `"$(readlink -f "$(command -v meko)")" start`. Started through the `~/.local/bin/meko` link, Meko looks for its context engine next to the link and runs without it. `doctor` reads `meko status`, names this case and prints the exact command for your machine.
 
 **With Claude (the recorded demo):**
 
 ```sh
 export ANTHROPIC_API_KEY=...                 # optional: ANTHROPIC_BASE_URL for a proxy, INCIDENT_TRAIL_MODEL
-python3 -m incident_trail --model claude demo        # about 1 minute
-python3 -m incident_trail --model claude benchmark   # about 2 minutes, writes docs/benchmark-claude.json
+python3 -m incident_trail --model claude demo                  # about 3 minutes
+python3 -m incident_trail --model claude benchmark --runs 3    # writes docs/benchmark-claude.json
 ```
 
 **With YugabyteDB (or Postgres):**
@@ -194,12 +313,15 @@ python3 -m incident_trail seed
 python3 -m incident_trail run INC-101                # asks you to approve the fix
 python3 -m incident_trail run INC-101 --resume --yes # continue a stopped run from its Meko trace
 python3 -m incident_trail learnings INC-101 --approve            # or --approve <id> --reject <id>
-python3 -m incident_trail report                     # SQL ledger + Meko datapack_metrics
+python3 -m incident_trail report                     # SQL ledger + Meko datapack_metrics + lesson scores
+python3 -m incident_trail scores                     # were the lesson checks right? (SQL)
 python3 -m incident_trail audit-sql                  # approvals joined to Meko message ids
-python3 -m incident_trail replay INC-103 --html audit.html
-python3 -m incident_trail explain INC-103 3          # why the pool lesson was rejected
-python3 -m incident_trail ask "why did we roll back payments-api?"
-python3 -m incident_trail benchmark                  # the A/B above
+python3 -m incident_trail replay INC-106 --html audit.html
+python3 -m incident_trail explain INC-106 4          # why the pool lesson was rejected
+python3 -m incident_trail lesson <id>                # one lesson: text, track record history, checks, citations
+python3 -m incident_trail ask "how many incidents came from a pool cut in a deploy?"
+python3 -m incident_trail extract INC-103            # Meko's own extractor: lesson candidates for review
+python3 -m incident_trail benchmark --runs 3         # the A/B above
 python3 -m incident_trail reset
 ```
 
@@ -213,36 +335,37 @@ Say no at the approval prompt. The run stops and the rejection is recorded. `run
 python3 -m unittest discover -s tests -v
 ```
 
-18 tests. Unit tests cover signal detection on all four incidents, lesson matching (accepts the repeats, rejects the look-alike, never matches a guardrail), diagnosis and plans per cause, lessons built from the incident's own data, the hash covering plan and cited text, the ledger's audit join, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse on a repeat and rejection on the look-alike with the reason in the trace, tampering with a cited text or a plan breaking the chain, and reject-then-resume. They skip themselves when no Meko is running.
+27 tests. Unit tests cover signal detection on all eight incidents (including raw Prometheus text and a `pg_stat_activity` table), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, and reject-then-resume. They skip themselves when no Meko is running; CI runs them all.
 
 ## Project layout
 
 ```
 incident_trail/
-  meko.py       MCP client (stdlib only, local or Cloud)
-  agents.py     the three agents, lesson checks, the trace, resume, human review
-  reasoner.py   evidence -> named signals; Claude reasoner + rule reasoner, one prompt builder
-  ledger.py     SQL ledger (YugabyteDB / Postgres / SQLite) and the audit query
-  replay.py     replay, evidence check, hash chain, explain, ask, HTML audit report
-  __main__.py   CLI: doctor, demo, benchmark, report, audit-sql, ...
+  meko.py       MCP client (stdlib only, local or Cloud) + memory history
+  agents.py     the three agents, lesson checks, track records, the trace, resume, human review
+  reasoner.py   raw evidence -> named signals; Claude reasoner + rule reasoner, one prompt builder
+  ledger.py     SQL ledger (YugabyteDB / Postgres / SQLite), lesson scores, the summary for Meko
+  replay.py     replay, evidence check, hash chain, explain, ask, lesson, HTML audit report
+  __main__.py   CLI: doctor, demo, benchmark, report, scores, audit-sql, ...
 data/
-  runbooks/     7 synthetic runbooks
-  incidents/    4 synthetic incidents (alerts, logs, deploys, metrics)
-docs/           audit reports, benchmark results, screenshots
+  runbooks/     8 synthetic runbooks
+  incidents/    8 synthetic incidents (alerts, logs, deploys, config audit, metrics, db activity, truth label)
+docs/           audit reports, benchmark results, recorded demo, screenshots
 scripts/        ask-with-claude-code.sh
-tests/
+.github/        CI: install Meko, doctor, demo, all tests
 ```
 
 ## Honest notes
 
 - **All data is synthetic** and nothing touches real infrastructure: "execute" is simulated and the after-fix metrics come from the incident file.
-- **Evidence extraction is code; judgment is the model.** `detect_signals` turns logs, metrics and deploys into named signals. In Claude mode, matching lessons, ruling out alerts, diagnosing, planning and writing lessons are Claude's answers. The rule engine is a transparent fallback for offline runs and CI; it gives the same shape of result.
-- **Minutes to mitigate are simulated** from a fixed cost per step type (ruling out alerts costs 9 minutes, checking a lesson 1). They show where time goes, not a measurement.
+- **In Claude mode the model reads the raw evidence.** Claude names the signals from the logs, Prometheus text, config audit and `pg_stat_activity` itself; a small code detector runs beside it and the trace records both and any disagreement. Matching lessons, ruling out alerts, diagnosing, planning and writing lessons are Claude's answers. The rule engine is the offline fallback for CI; its detector knows the metric and log shapes used in these synthetic incidents, so its perfect score says little on its own.
+- **The ground truth is ours.** Each incident file names its true cause for scoring. The agents never see it (a test checks this). Eight incidents is a small set: the scores show the mechanism works, not how often it would work in production.
+- **Minutes are illustrative.** They come from a fixed cost per step type (ruling out alerts 9 minutes, checking a lesson 1), so they show which steps ran, not a measurement. The measured numbers are model tokens, model calls and wall-clock seconds.
 - **Claude tokens are the API's own counts**, sent through a local proxy that adds a small fixed prompt to every call; both arms pay it. Rule-engine tokens are prompt characters / 4.
-- **Checking lessons is not free.** On the look-alike, the check costs one extra step and about 8% more tokens than the control. That is the price of not reusing a wrong lesson.
+- **Checking lessons is not free.** On a look-alike the check, and the track record that comes with each lesson, cost more tokens than the control. That is the price of not reusing a wrong lesson.
 - **The approvals in `demo` and `benchmark` are automatic**, and the trace says so (`--yes`). `run` without `--yes` asks a person; `learnings` without `--approve` only lists.
-- **The local Meko used here (1.20261215.0) does not list `track_token_usage`**, so that path is not exercised in the recorded runs; token numbers come from the model API and from Meko's `datapack_metrics`.
-- **If `memory_search` finds nothing above Meko's similarity floor**, the agents list memories and filter on the same metadata instead, print a "fallback" line and record it in the trace. No fallback fired in the recorded runs.
+- **Meko's memory history is read through its REST API** (`/api/v1/memories/<id>/history`); the local Meko 1.20261215.0 has no MCP tool for it yet. It also does not list `track_token_usage`, so that path is not exercised in the recorded runs.
+- **Meko's extractor is optional, and its output varies.** In one recorded run it proposed 5 candidates, one with the wrong incident id; a later run over 118 turns proposed none. That is why its candidates go through the same human review, are only approved by id, and the demo does not depend on them.
 - The hash chain lives in Meko: it catches edits inside the log, not someone who rewrites the whole datapack.
 
 ## License

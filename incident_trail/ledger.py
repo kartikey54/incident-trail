@@ -239,10 +239,11 @@ def ledger_markdown(led: Ledger) -> str:
     for cause, rs in sorted(by.items()):
         reused = [r for r in rs if r[6]]
         mins = sum(r[4] for r in rs) / len(rs)
-        lines += [f"## Cause {cause}: {len(rs)} incident{'s' if len(rs) != 1 else ''}", "",
-                  f"Incidents: {', '.join(f'{r[0]} ({r[1]})' for r in rs)}. Mean illustrative minutes to mitigate: {mins:.0f}. "
-                  f"An approved lesson was reused in {len(reused)} of {len(rs)}"
-                  + (f" ({', '.join(r[0] for r in reused)})" if reused else "") + ".", ""]
+        toks = sum(r[5] for r in rs) / len(rs)
+        lines += [f"## {cause}: {len(rs)} incident{'s' if len(rs) != 1 else ''}, a lesson reused in {len(reused)} of {len(rs)}, "
+                  f"mean {mins:.0f} illustrative minutes and {toks:,.0f} model input tokens", "",
+                  f"Incidents: {', '.join(f'{r[0]} ({r[1]})' for r in rs)}."
+                  + (f" Reused a lesson: {', '.join(r[0] for r in reused)}." if reused else ""), ""]
         for r in rs:
             lines.append(f"- {r[0]} {r[1]}: {r[3]}, {r[4]} illustrative minutes, {r[5]:,} model input tokens, "
                          f"lesson reused: {r[6] or 'none'}, approved by: {r[7] or 'nobody (escalated)'}.")

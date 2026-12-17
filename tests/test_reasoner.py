@@ -162,7 +162,7 @@ class LessonScoringTest(unittest.TestCase):
 
     def test_model_refs_become_meko_ids(self):
         self.assertEqual(deref("L2 needs high CPU; see [K1]", {"L2": "learning:abcdef123456", "K1": "kb:99887766aa"}),
-                         "learning:abcdef12 needs high CPU; see kb:99887766")
+                         "learning:abcdef12 needs high CPU; see (kb:99887766)")
 
 
 class TraceTest(unittest.TestCase):

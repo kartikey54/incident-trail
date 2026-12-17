@@ -50,7 +50,7 @@ class LedgerTest(unittest.TestCase):
             self.assertEqual([r["outcome"] for r in sc["incidents"]], ["correctly not reused", "correct reuse", "correctly not reused"])
             from incident_trail.ledger import ledger_markdown
             md = ledger_markdown(led)
-            self.assertIn("## Cause pool: 2 incidents", md)
+            self.assertIn("## pool: 2 incidents, a lesson reused in 1 of 2", md)
             self.assertNotIn("truth", md)  # the scoring labels never go to Meko
 
 

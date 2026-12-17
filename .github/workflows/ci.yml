@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main, round2-ci]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

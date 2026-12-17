@@ -1,6 +1,10 @@
-- **Why:** The payments-api v3.2.0 deploy cut Hikari `maximumPoolSize` from 40 to 4. That saturated the pool (4/4, 97+ waiting) while the DB stayed healthy. 5xx reached 11.7%. Triage hypothesis is memory 9bebfef9 (INC-102, 96% confidence). We rolled back to v3.1.4 (outcome memory 2a5cfea6).
-- **Approved by:** The on-call engineer, who approved `kubectl rollout undo deployment/payments-api` (message a1cf0a5d, conversation d6f3fc44; memory 2a5cfea6 also records the approval). This matches the policy in the change-policy and deploy-rollback docs. The records say only "on-call engineer (--yes)". They give no name.
-- **Lesson reused:** `learning:414e54b8-f542-43a4-9a27-972010aa774f`. It says: after a deploy, if the DB is healthy and the pool is saturated, suspect a pool-size regression and roll back. It was cited as the known pattern in memory 9bebfef9. Remediation chose the rollback "as prescribed by the approved learning" (message a6da4d00). Postmortem confirmed the reuse in memory 4bf527e2.
-- **Result:** 5xx fell from 11.7% to 0.1% (message 5b52b0ad). The same lesson was reused in INC-104 (memory 2332c41a).
-- **Not verified:** I didn't read the learning's own record. The approval-review step for the lesson shows only as the "approved learning" wording in the records above.
-- **Side effect:** The search tools required a conversation id, so I created one empty conversation (2a56e11055c385c50e413369d92066a2) in the default datapack. It's not in incident-trail.
+Question (scripts/ask-with-claude-code.sh, Claude Code with only the Meko MCP tools):
+In the Meko datapack named incident-trail: for incident INC-106 on shipping-api, why did the agents not roll back the deploy, which team lesson did they reject and why, and who approved the fix? Cite Meko message or memory ids. At most 6 short lines.
+
+Answer:
+- **No version rollback:** the v4.2.0 deploy was two days old and only changed LABEL_PRINTER_V2, not the pool. Rolling back to v4.1.9 would not fix the cause and would add risk (msg `55ea32ac`).
+- **Actual cause:** a manual kubectl change, chg-5521 by jdoe, lowered DB_POOL_MAX from 40 to 4 thirteen minutes before the page. The database itself was healthy (memory `86b69247`, 93% confidence).
+- **Fix:** `kubectl rollout undo` back to the revision just before chg-5521. That restored DB_POOL_MAX=40 and kept v4.2.0. 5xx errors fell from 12.1% to 0.2% (memory `dee923de`, msg `102c600a`).
+- **Rejected lesson:** `learning:be2e417e` (pool lowered by a deploy, so roll back). It did not fit because the incident lacked its `pool_lowered_by_deploy` and `recent_deploy` signals (memory `03511137`, msg `db3f9d34`). The runaway-query lesson `learning:89cedb4a` also failed to match (memory `c6aa0a2b`).
+- **Also rejected:** raising the pool to 40 by hand, because the runbook forbids it during an incident (msg `55ea32ac`).
+- **Approved by:** the on-call engineer (`--yes`) (msg `65ebe4d0`, memory `dee923de`).

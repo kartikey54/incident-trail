@@ -1,36 +1,44 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>IncidentTrail: SRE agents that show their work</title>
 <style>
-body{font:17px/1.55 ui-sans-serif,system-ui;background:#0e1116;color:#e6e6e6;max-width:880px;margin:56px auto;padding:0 22px}
+body{font:17px/1.55 ui-sans-serif,system-ui;background:#0e1116;color:#e6e6e6;max-width:900px;margin:56px auto;padding:0 22px}
 h1{font-size:40px;letter-spacing:-.02em;margin:0 0 8px} h2{font-size:22px;margin:40px 0 10px} .lede{color:#b8c0cc;font-size:20px;margin:0 0 28px}
-a{color:#7dd3fc} .card{display:block;padding:16px 20px;margin:0 0 12px;border:1px solid #2a313c;border-radius:10px;text-decoration:none;color:#e6e6e6}
-.card:hover{border-color:#7dd3fc} .card b{display:block;font-size:18px} .card span{color:#9aa4b2;font-size:15px}
+a{color:#7dd3fc} .card{display:block;padding:14px 18px;margin:0 0 10px;border:1px solid #2a313c;border-radius:10px;text-decoration:none;color:#e6e6e6}
+.card:hover{border-color:#7dd3fc} .card b{display:block;font-size:17px} .card span{color:#9aa4b2;font-size:15px}
 .video{position:relative;padding-top:56.25%;margin:0 0 28px;border-radius:10px;overflow:hidden;background:#000}
 .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-table{border-collapse:collapse;margin:12px 0 8px;font-size:15px;width:100%} td,th{padding:7px 10px;border-bottom:1px solid #2a313c;text-align:right;vertical-align:top} td:first-child,th:first-child,td:last-child,th:last-child{text-align:left}
+table{border-collapse:collapse;margin:12px 0 8px;font-size:15px;width:100%} td,th{padding:7px 10px;border-bottom:1px solid #2a313c;text-align:left;vertical-align:top}
 th{color:#9aa4b2;font-weight:500} .good{color:#86efac} .bad{color:#fca5a5}
 .note{color:#7c8794;font-size:13px} img{max-width:100%;border-radius:8px;border:1px solid #2a313c}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px} .nums div{border:1px solid #2a313c;border-radius:10px;padding:14px 16px} .nums b{font-size:32px;display:block} .nums span{color:#9aa4b2;font-size:14px}
 </style>
 <h1>IncidentTrail</h1>
-<p class=lede>Can you explain why the agent rolled back production, in under two minutes? Three SRE agents share one Meko datapack. Every decision is traced with its evidence and human sign-off. Approved lessons become team knowledge, and each one is checked against the evidence before it is reused.</p>
-<div class=video><iframe src="https://www.youtube-nocookie.com/embed/gB_J8a3tBmA" title="IncidentTrail demo" allowfullscreen></iframe></div>
-
-<h2>A fair A/B over four incidents (Claude Sonnet 5.5, measured tokens)</h2>
-<table>
-<tr><th>Incident</th><th>sim. minutes<br>with / control</th><th>model input tokens<br>with / control</th><th>what memory did</th></tr>
-<tr><td>INC-101 checkout-api, first time</td><td>32 / 32</td><td>6,150 / 6,090</td><td>nothing to reuse; lessons approved</td></tr>
-<tr><td>INC-102 payments-api, repeat</td><td class=good>13 / 32</td><td class=good>5,695 / 7,143</td><td>lesson accepted</td></tr>
-<tr><td>INC-103 orders-api, look-alike</td><td>33 / 32</td><td>10,180 / 9,395</td><td class=bad>lesson rejected, with the reason</td></tr>
-<tr><td>INC-104 inventory-api, repeat</td><td class=good>13 / 32</td><td class=good>6,008 / 9,056</td><td>lesson accepted, no duplicate</td></tr>
+<p class=lede>Can you explain why the agent rolled back production, in under two minutes? Three SRE agents share one Meko datapack. Every decision is traced with its evidence and human sign-off. Approved lessons become team knowledge, and each one is checked against the evidence, with its track record, before it is reused.</p>
+<img src="hero.png" alt="Same error, different cause: lesson accepted on the repeat, rejected on the look-alike">
+<h2>Demo video</h2>
+<video controls preload=metadata poster="hero.png" style="width:100%;border-radius:10px;margin:0 0 28px" src="https://github.com/kartikey54/incident-trail/releases/download/v3.0/incident-trail-demo-v3.mp4"></video>
+<h2>Eight incidents, 3 runs, Claude Sonnet 5.5</h2>
+<div class=nums><div><b class=good>12 / 12</b><span>repeats reused the right lesson</span></div><div><b class=bad>0</b><span>wrong lessons accepted on look-alikes</span></div><div><b class=good>-32%</b><span>model input tokens on repeats vs control</span></div></div>
+<table><tr><th>Incident</th><th>Model input tokens, with lessons / control (mean)</th><th>Outcome</th></tr>
+<tr><td>INC-101 first: deploy lowered DB_POOL_MAX</td><td class=good>7,538 / 7,788 (-3%)</td><td class=>correctly not reused</td></tr>
+<tr><td>INC-102 repeat: Hikari config key</td><td class=good>6,400 / 8,395 (-24%)</td><td class=good>correct reuse</td></tr>
+<tr><td>INC-103 look-alike: runaway batch query</td><td class=>11,778 / 10,950 (+8%)</td><td class=bad>correctly not reused</td></tr>
+<tr><td>INC-104 repeat: Python, new log text</td><td class=good>7,127 / 10,829 (-34%)</td><td class=good>correct reuse</td></tr>
+<tr><td>INC-105 repeat: Go pgxpool, raw metrics</td><td class=good>7,320 / 11,662 (-37%)</td><td class=good>correct reuse</td></tr>
+<tr><td>INC-106 look-alike: pool cut by hand, no deploy</td><td class=>13,453 / 11,639 (+16%)</td><td class=bad>correctly not reused</td></tr>
+<tr><td>INC-107 repeat of the INC-103 lesson</td><td class=good>8,123 / 11,990 (-32%)</td><td class=good>correct reuse</td></tr>
+<tr><td>INC-108 look-alike: connection leak</td><td class=>13,620 / 10,979 (+24%)</td><td class=bad>correctly not reused</td></tr>
 </table>
-<p class=note>Control = same agents, runbooks and model, but the lessons were never promoted. Synthetic data; execution simulated; minutes simulated per step type. Ledger on YugabyteDB. Details in the README's honest notes.</p>
-
+<p class=note>Control = same agents, runbooks and model; lessons never promoted. Tokens are the API's own counts. Outcomes are scored in SQL against a ground-truth cause the agents never see. Synthetic data; execution simulated. Ledger on YugabyteDB.</p>
 <h2>Audit reports, rebuilt from Meko by a separate process</h2>
-<a class=card href="audit-INC-103.html"><b>INC-103, orders-api: the look-alike</b><span>Same pool timeout errors, different cause. See decision #3: the pool lesson is checked and rejected in writing.</span></a>
-<a class=card href="audit-INC-102.html"><b>INC-102, payments-api: the repeat</b><span>The approved lesson is accepted; the fix is planned on it and approved by a human.</span></a>
+<a class=card href="audit-INC-106.html"><b>INC-106, shipping-api: pool cut by hand, no deploy</b><span>The pool lesson is checked and rejected in writing; its track record shows where it held before.</span></a>
+<a class=card href="audit-INC-102.html"><b>INC-102, payments-api: a repeat</b><span>The approved lesson is accepted; the plan rests on it and a human approves.</span></a>
+<a class=card href="audit-INC-108.html"><b>INC-108, catalog-api: connection leak after a deploy</b><span>Recent deploy, full pool, healthy database, but the pool size never changed. Every lesson rejected.</span></a>
+<a class=card href="audit-INC-103.html"><b>INC-103, orders-api: runaway batch query</b><span>Same pool errors; the database is the cause. Its lesson is reused later on INC-107.</span></a>
+<a class=card href="audit-INC-107.html"><b>INC-107, reports-api: a repeat of the second lesson</b><span>The runaway-query lesson from INC-103 is accepted; the pool lesson is rejected.</span></a>
 <a class=card href="audit-INC-101.html"><b>INC-101, checkout-api: the first time</b><span>Full investigation, then lessons a human reviews.</span></a>
-<a class=card href="audit-INC-104.html"><b>INC-104, inventory-api: different stack, same cause</b><span>Python QueuePool errors; the lesson still fits and is reused.</span></a>
-<img src="screenshots/audit-inc103-match.png" alt="INC-103 lesson rejection">
+<a class=card href="audit-INC-104.html"><b>INC-104, inventory-api: Python stack</b><span>QueuePool errors; the lesson still fits.</span></a>
+<a class=card href="audit-INC-105.html"><b>INC-105, search-api: Go stack, raw Prometheus text</b><span>Claude reads the raw metrics; the lesson fits.</span></a>
 
 <h2>Code</h2>
-<a class=card href="https://github.com/kartikey54/incident-trail"><b>Source code and setup</b><span>Python standard library + Meko; YugabyteDB or Postgres ledger. Tests, benchmark, doctor.</span></a>
+<a class=card href="https://github.com/kartikey54/incident-trail"><b>Source code, setup and CI</b><span>Python standard library + Meko; YugabyteDB or Postgres ledger. Doctor, demo, benchmark, 27 tests; CI installs Meko on a fresh Linux machine.</span></a>
