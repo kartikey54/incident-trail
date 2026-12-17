@@ -1,0 +1,23 @@
+{
+  "id": "INC-105",
+  "title": "search-api 503s after the morning release",
+  "service": "search-api",
+  "opened_at": "2027-01-05T10:24:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "search-api", "value": "9.3%", "threshold": "2%", "fired_at": "2027-01-05T10:22:10Z", "severity": "page"},
+    {"name": "cdn_edge_latency_p95", "pop": "sin1", "value": "720ms", "threshold": "600ms", "fired_at": "2027-01-05T10:15:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "search-api", "version": "v0.31.0", "previous": "v0.30.2", "at": "2027-01-05T10:09:00Z", "by": "ci",
+     "config_diff": {"PGX_POOL_MAX_CONNS": ["25", "3"], "SEARCH_RERANK": ["off", "on"]}}
+  ],
+  "logs": [
+    "2027-01-05T10:21:33Z ERROR search-api handler=/v1/search err=\"failed to acquire conn: context deadline exceeded\" waited=2s",
+    "2027-01-05T10:21:33Z ERROR search-api status=503 path=/v1/search latency_ms=2004",
+    "2027-01-05T10:21:36Z ERROR search-api handler=/v1/suggest err=\"failed to acquire conn: context deadline exceeded\" waited=2s",
+    "2027-01-05T10:21:40Z INFO  search-api status=200 path=/healthz latency_ms=1"
+  ],
+  "metrics_text": "# scraped 2027-01-05T10:23:00Z\nhttp_5xx_percent{service=\"search-api\"} 9.3\npgxpool_acquired_conns{service=\"search-api\"} 3\npgxpool_max_conns{service=\"search-api\"} 3\npgxpool_acquire_duration_seconds{service=\"search-api\",quantile=\"0.99\"} 2.0\npg_cpu_percent{cluster=\"search-db\"} 12\npg_locks_waiting{cluster=\"search-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.2, "pool_wait_p99_ms": 6, "pool_active": 9, "pool_max": 25},
+  "truth": {"cause_type": "pool_lowered_by_deploy", "note": "ground truth for scoring only; never shown to the agents"}
+}

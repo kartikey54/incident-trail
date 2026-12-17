@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+    branches: [main, round2-ci]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  demo-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Meko (the README's own commands)
+        run: |
+          curl -fsSL https://mekodata.ai/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Start Meko from its real path and wait for the context engine
+        run: |
+          MEKO="$(readlink -f "$(command -v meko || echo "$HOME/.local/bin/meko")")"
+          "$MEKO" start
+          for i in $(seq 1 90); do
+            if "$MEKO" status | grep -Eq "Context engine +ready"; then break; fi
+            sleep 2
+          done
+          "$MEKO" status
+      - name: doctor
+        run: python3 -m incident_trail doctor
+      - name: demo (rule engine, eight incidents)
+        run: python3 -m incident_trail demo
+      - name: audit one incident from Meko alone
+        run: |
+          python3 -m incident_trail replay INC-106 --html audit-INC-106.html
+          python3 -m incident_trail scores
+      - name: tests (unit + end-to-end against the running Meko)
+        run: python3 -m unittest discover -s tests -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: audit-INC-106.html

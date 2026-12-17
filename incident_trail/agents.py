@@ -26,18 +26,22 @@ from typing import Callable
 
 from .ledger import Ledger
 from .meko import Meko, MekoError
-from .reasoner import SIGNAL_TEXT, RuleReasoner, detect_signals, est_tokens, signature_of
+from .reasoner import SIGNAL_TEXT, RuleReasoner, detect_signals, est_tokens, metrics_of, signature_of
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 DATAPACK_NAME = os.environ.get("INCIDENT_TRAIL_DATAPACK", "incident-trail")
-SEQUENCE = ["INC-101", "INC-102", "INC-103", "INC-104"]  # the demo's month of incidents
+# the demo's six weeks of incidents: 4 repeats, 3 look-alikes or new causes, 1 first-ever
+SEQUENCE = ["INC-101", "INC-102", "INC-103", "INC-104", "INC-105", "INC-106", "INC-107", "INC-108"]
+EVIDENCE_KEYS = ("service", "opened_at", "alerts", "deploys", "config_changes", "logs", "metrics", "metrics_text",
+                 "db_activity")  # what the agents may see; an incident's "truth" label is for scoring only
 INDEX_TIMEOUT_S = 60
 
-# Simulated minutes an on-call human would spend on each kind of step. Used only
-# for the "time to mitigate" column, and labelled as simulated everywhere.
-SIM_MINUTES = {"observe": 3, "recall": 1, "match_lessons": 1, "rule_out": 9, "diagnose": 7, "diagnose_known": 1,
-               "plan": 6, "plan_known": 1, "approval": 2, "execute": 3, "verify": 10}
+# Illustrative minutes an on-call human might spend on each kind of step. They are a fixed table, so the
+# "minutes" column is an accounting of which steps ran, not a measurement; it is labelled that way everywhere.
+SIM_MINUTES = {"observe": 3, "signals": 1, "recall": 1, "match_lessons": 1, "rule_out": 9, "diagnose": 7,
+               "diagnose_known": 1, "plan": 6, "plan_known": 1, "approval": 2, "execute": 3, "verify": 10,
+               "escalate": 2, "track_record": 0}
 
 COLORS = {"triage": "36", "remediation": "33", "postmortem": "35", "human": "32", "meko": "34", "dim": "2",
           "auditor": "34", "bad": "31"}
@@ -59,6 +63,11 @@ def load_incident(incident_id: str) -> dict:
 
 class SetupError(RuntimeError):
     """A problem with the environment, reported as one plain sentence."""
+
+
+EXTRACTION_RULES = ("These conversations are SRE agent decision traces. Extract only reusable incident lessons: a "
+                    "symptom pattern, its root cause and the fix that worked, or a guardrail that would prevent it. "
+                    "Name the service and the incident id exactly as the trace does. Skip routine steps.")
 
 
 # --------------------------------------------------------------------------- #
@@ -117,6 +126,7 @@ class Workspace:
         self.meko.call("datapack_update", datapack_id=dp["datapack_id"], conversation_id=boot,
                        description="IncidentTrail: shared SRE context (runbooks, evidence, decisions, learnings)")
         say("meko", f"created datapack {self.datapack_name} ({dp['datapack_id']})")
+        self.set_extraction_rules()
         keys = []
         for rb in sorted((DATA / "runbooks").glob("*.md")):
             rep = self.meko.call("knowledgebase_upload_file", datapack_id=dp["datapack_id"], conversation_id=boot,
@@ -141,6 +151,38 @@ class Workspace:
             if pending:
                 time.sleep(0.3)
         return dp["datapack_id"]
+
+    def set_extraction_rules(self) -> None:
+        """Tell Meko's own memory extractor what a lesson looks like in this datapack (used when it is turned on
+        with `meko memory-extractor use claude`). Best effort: Meko Cloud or an older CLI may not have it."""
+        import shutil
+        import subprocess
+        exe = shutil.which("meko") or os.path.expanduser("~/.local/bin/meko")
+        try:
+            subprocess.run([exe, "memory-extractor", "datapack", self.datapack_name, "--instructions", EXTRACTION_RULES],
+                           check=True, capture_output=True, timeout=20)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def sync_ledger_to_kb(self) -> None:
+        """Blend the SQL ledger into Meko: a SQL-derived summary becomes a knowledge-base document, so
+        context_search can answer "how often, how fast" questions next to the decisions themselves."""
+        from .ledger import ledger_markdown
+        body = ledger_markdown(self.ledger)
+        boot = self.boot_conversation()
+        # the previous summary is replaced, not kept beside the new one (hits carry the document_id to delete)
+        hits = self.meko.call("knowledgebase_search", datapack_id=self.datapack_id, conversation_id=boot, agent_id="ledger",
+                              query="Incident ledger: incidents per diagnosed cause", limit=20).get("results") or []
+        for doc in {h["document_id"] for h in hits if h["chunk_text"].startswith("Document: incident-ledger")}:
+            try:
+                self.meko.call("knowledgebase_delete_document", datapack_id=self.datapack_id, conversation_id=boot,
+                               document_id=doc)
+            except MekoError:
+                pass  # still indexing: the next sync removes it
+        path = self.home / "incident-ledger.md"
+        path.write_text(body)
+        self.meko.call("knowledgebase_upload_file", datapack_id=self.datapack_id, conversation_id=boot,
+                       agent_id="ledger", path=str(path.resolve()))
 
     def track_usage(self, agent: "Agent", task: str, usage: dict) -> None:
         """Report model token usage to Meko when the server offers track_token_usage."""
@@ -178,6 +220,12 @@ class RunState:
     approved_by: str | None = None
     known_pattern: str | None = None
     lessons_rejected: int = 0
+    lesson_checks: list = field(default_factory=list)
+    signals: list = field(default_factory=list)
+    lesson_texts: dict = field(default_factory=dict)
+    cause_type: str | None = None
+    status: str = "mitigated"
+    started: float = field(default_factory=time.monotonic)
     evidence: dict = field(default_factory=dict)  # filename -> sha256
     chain: str = ""  # hash of the previous turn, so the decision log is tamper-evident
     ws: Workspace | None = None
@@ -207,12 +255,7 @@ class Agent:
         rep = self.meko.call("context_search", query=query, limit=limit, **self._args())
         res = rep.get("results", {})
         out: list[dict] = []
-        for kb in res.get("knowledge_base") or []:
-            meta = kb.get("metadata_filters") or {}
-            if meta.get("source") == "memory":
-                out.append({"kind": "learning", "id": f"learning:{meta.get('memory_id', kb['id'])}", "text": kb["chunk_text"]})
-            else:
-                out.append({"kind": "runbook", "id": f"kb:{kb['id']}", "text": kb["chunk_text"]})
+        out += [_kb_item(kb) for kb in res.get("knowledge_base") or []]
         for m in res.get("memory") or []:
             src = (m.get("metadata") or {}).get("meko_agent_id", m.get("agent_id"))
             out.append({"kind": "memory", "id": f"memory:{m['id']}", "text": f"({src}) {m['memory']}"})
@@ -223,6 +266,20 @@ class Agent:
             self.seen[c["id"]] = c["text"]
         return out
 
+    def kb_search(self, query: str, limit: int = 4) -> list[dict]:
+        """knowledgebase_search: runbooks only (no memories, no conversations), for runbook lookups."""
+        rep = self.meko.call("knowledgebase_search", query=query, limit=limit, **self._args())
+        out = [c for c in map(_kb_item, rep.get("results") or []) if c["kind"] == "runbook"]
+        for c in out:
+            self.seen[c["id"]] = c["text"]
+        return out
+
+    def track_record(self, lesson_id: str) -> dict | None:
+        """The living memory that records where an approved lesson held and where it did not."""
+        hits = self.meko.call("memory_search", query=f"track record of {lesson_id}", limit=3,
+                              filters=json.dumps({"kind": "track_record", "lesson": lesson_id}), **self._args())
+        return next(iter(hits.get("results") or []), None)
+
     def memories(self, query: str, filters: dict, agent: str | None = None) -> tuple[list[dict], str | None]:
         """memory_search with metadata filters. If nothing clears Meko's similarity floor, list the
         memories and filter on the same metadata instead, and say so in the trace."""
@@ -232,8 +289,8 @@ class Agent:
             return hits, None
         rows = self.meko.call("memory_get_all", **self._args()).get("memories", [])
         out = []
-        for m in rows:
-            md = m.get("metadata") or {}
+        for m in rows:  # memory_get_all leaves metadata out, so read each one back
+            md = self.meko.call("memory_get_by_id", memory_id=m["id"], **self._args()).get("metadata") or {}
             if all(md.get(k) == v for k, v in filters.items()) and (agent is None or m.get("agent_id") == agent):
                 out.append({"id": m["id"], "memory": m.get("data") or m.get("memory", ""), "metadata": md})
         note = f"memory_search found nothing above the similarity floor for {filters}; listed memories instead"
@@ -295,7 +352,7 @@ class Agent:
 HASHED_META = ("incident", "agent", "step", "seq", "cites", "cited", "evidence", "evidence_files", "approved",
                "approver", "reviewer", "promoted", "rejected", "known_pattern", "known_pattern_text", "lesson_checks",
                "confidence", "cause_type", "tokens_sent", "model_tokens_in", "model_tokens_out", "reasoner", "model",
-               "fallback")
+               "fallback", "signals", "detector_signals")
 
 
 def turn_hash(prev: str, input: str, output: str, reasoning: str, meta: dict | None = None,
@@ -304,6 +361,16 @@ def turn_hash(prev: str, input: str, output: str, reasoning: str, meta: dict | N
     core = json.dumps({k: (meta or {}).get(k) for k in HASHED_META}, sort_keys=True)
     return hashlib.sha256("\x1f".join([prev, input, output, reasoning, json.dumps(list(plan or [])), core])
                           .encode()).hexdigest()
+
+
+def _kb_item(kb: dict) -> dict:
+    """A knowledge-base hit: a promoted lesson, the SQL ledger summary, or a runbook."""
+    meta = kb.get("metadata_filters") or {}
+    if meta.get("source") == "memory":
+        return {"kind": "learning", "id": f"learning:{meta.get('memory_id', kb['id'])}", "text": kb["chunk_text"]}
+    if kb["chunk_text"].startswith("Document: incident-ledger"):
+        return {"kind": "ledger", "id": f"kb:{kb['id']}", "text": kb["chunk_text"]}
+    return {"kind": "runbook", "id": f"kb:{kb['id']}", "text": kb["chunk_text"]}
 
 
 def _ctx_line(ctx: list[dict]) -> str:
@@ -322,6 +389,12 @@ def _covers(chunk: str, alert: str) -> bool:
     return any(w in title.split("-") for w in words)
 
 
+def deref(text: str, idmap: dict) -> str:
+    """Model replies cite context as [L2] or L2; swap those prompt-local refs for the Meko ids an auditor can look up."""
+    import re
+    return re.sub(r"\[?\b([A-Z]\d{1,2})\b\]?", lambda m: _short(idmap[m.group(1)]) if m.group(1) in idmap else m.group(0), text)
+
+
 def _short(ref: str) -> str:
     kind, _, rest = ref.partition(":")
     return f"{kind}:{rest[:8]}"
@@ -337,8 +410,15 @@ class Triage(Agent):
             "alerts.json": json.dumps(inc["alerts"], indent=1),
             "app.log": "\n".join(inc["logs"]) + "\n",
             "deploys.json": json.dumps(inc["deploys"], indent=1),
-            "metrics.json": json.dumps(inc["metrics"], indent=1),
         }
+        if inc.get("config_changes"):
+            files["config-audit.json"] = json.dumps(inc["config_changes"], indent=1)
+        if inc.get("metrics"):
+            files["metrics.json"] = json.dumps(inc["metrics"], indent=1)
+        if inc.get("metrics_text"):
+            files["metrics.prom"] = inc["metrics_text"]
+        if inc.get("db_activity"):
+            files["pg_stat_activity.txt"] = inc["db_activity"]
         for fname, body in files.items():
             rep = self.meko.put_artifact(self.conversation_id, f"{inc['id']}-{fname}", body.encode(),
                                          "application/json" if fname.endswith(".json") else "text/plain",
@@ -354,13 +434,31 @@ class Triage(Agent):
         # 2. recall: one context_search over runbooks, approved lessons, memory, conversations
         page = next(a for a in inc["alerts"] if a["severity"] == "page")
         first_error = next((ln for ln in inc["logs"] if " ERROR " in ln), inc["logs"][0]).split(" ", 3)[-1]
-        evidence = {k: inc[k] for k in ("service", "opened_at", "alerts", "deploys", "logs", "metrics")}
-        sig = detect_signals(evidence)
+        evidence = {k: inc[k] for k in EVIDENCE_KEYS if k in inc}
+        # 2a. signals: in Claude mode the model reads the raw evidence; the code detector is the cross-check
+        det = detect_signals(evidence)
+        res = self.think("extract_signals", evidence, [])
+        model_sig = res.get("signals") or det["signals"]
+        only_model = sorted(set(model_sig) - set(det["signals"]))
+        only_det = sorted(set(det["signals"]) - set(model_sig))
+        agree = "the code detector agrees" if not (only_model or only_det) else (
+            "the code detector differs" + (f": only the model saw {', '.join(only_model)}" if only_model else "")
+            + (f"; only the detector saw {', '.join(only_det)}" if only_det else ""))
+        self.step("signals", input="raw evidence: alerts, logs, deploys, config audit, metrics, db activity",
+                  output=f"signals: {', '.join(model_sig)}; {agree}",
+                  reasoning="Name what the evidence shows before searching, so lessons are matched on facts, not on wording. "
+                            + "; ".join(f"{k}: {v}" for k, v in list((res.get("evidence") or {}).items())[:6]),
+                  plan=["search runbooks and approved lessons"], evidence=list(r.evidence.values()),
+                  extra={"signals": model_sig, "detector_signals": det["signals"], "fallback": res.get("fallback")})
+        say("triage", f"signals ({self.run.reasoner.name}): {', '.join(model_sig)}"
+                      + ("" if not (only_model or only_det) else paint(f"  [{agree}]", "dim")))
+        sig = {"signals": model_sig, "facts": det["facts"]}
+        r.signals = model_sig
         payload = dict(evidence, signals=sig["signals"], facts=sig["facts"])
         # two searches: the page as it reads, and the symptoms as named signals (how lessons describe them)
         query = f"{inc['service']} {page['name']} {page['value']}. Log: {first_error}"
         symptoms = "Pattern: " + ", ".join(SIGNAL_TEXT[s] for s in sig["signals"] if s in SIGNAL_TEXT)
-        ctx = self.search(query, limit=8)
+        ctx = [c for c in self.search(query, limit=8) if c["kind"] != "ledger"]  # the ledger summary is for auditors
         known_ids = {c["id"] for c in ctx}
         ctx += [c for c in self.search(symptoms, limit=6) if c["id"] not in known_ids and c["kind"] in ("learning", "runbook")]
         for i, c in enumerate(ctx, 1):
@@ -375,12 +473,19 @@ class Triage(Agent):
         # 3. check every approved lesson against this incident's evidence (accept or reject, with a reason)
         matched = None
         if lessons:
+            for c in lessons:  # each lesson travels with its track record, a memory Meko keeps the history of
+                tr = self.track_record(c["id"])
+                if tr:
+                    c["text"] = c["text"] + "\nTrack record: " + tr["memory"].split(": ", 1)[-1]
+                    self.seen[c["id"]] = c["text"]
             res = self.think("match_lessons", payload, lessons)
             idmap = {c["ref"]: c["id"] for c in lessons}
-            checks = [dict(c, lesson=idmap.get(c.get("lesson"), c.get("lesson"))) for c in res.get("checks", [])
-                      if idmap.get(c.get("lesson"))]
+            checks = [dict(c, lesson=idmap.get(c.get("lesson"), c.get("lesson")), reason=deref(c.get("reason", ""), idmap))
+                      for c in res.get("checks", []) if idmap.get(c.get("lesson"))]
             matched = next((c["lesson"] for c in checks if c.get("match")), None)
             r.lessons_rejected += sum(1 for c in checks if not c.get("match"))
+            r.lesson_checks = checks
+            r.lesson_texts = {c["id"]: c["text"] for c in lessons}
             out = (f"lesson {_short(matched)} matches this incident" if matched else "no approved lesson matches this incident")
             out += "; " + "; ".join(f"{_short(c['lesson'])} {'ACCEPTED' if c.get('match') else 'rejected'}: {c.get('reason', '')}"
                                     for c in checks)
@@ -399,8 +504,8 @@ class Triage(Agent):
             rb_ctx: list[dict] = []
             for a in inc["alerts"]:
                 if a["severity"] != "page":
-                    rb_ctx += [dict(c, alert=a["name"]) for c in self.search(f"{a['name']} triage: can it cause user-facing API 5xx", limit=4)
-                               if c["kind"] == "runbook" and _covers(c["text"], a["name"])][:2]
+                    rb_ctx += [dict(c, alert=a["name"]) for c in self.kb_search(f"{a['name']} triage: can it cause user-facing API 5xx")
+                               if _covers(c["text"], a["name"])][:2]
             for i, c in enumerate(rb_ctx, 1):
                 c["ref"] = f"R{i}"
             res = self.think("rule_out", payload, rb_ctx)
@@ -428,6 +533,7 @@ class Triage(Agent):
         if matched and matched not in cites:
             cites.insert(0, matched)
         r.known_pattern = matched
+        r.cause_type = res.get("cause_type")
         conf = float(res.get("confidence") or 0)
         known = {"known_pattern": matched, "known_pattern_text": self.seen.get(matched, "")[:600]} if matched else {}
         mem = self.remember(f"{inc['id']} hypothesis ({conf:.0%}): {res['hypothesis']}. "
@@ -482,11 +588,13 @@ class Remediation(Agent):
         say("remediation", f"read triage's hypothesis from shared memory ({hyp['memory'][:70]}...)")
 
         # 2. plan
-        facts = detect_signals({k: inc[k] for k in ("opened_at", "deploys", "logs", "metrics")})["facts"]
+        facts = detect_signals({k: inc[k] for k in EVIDENCE_KEYS if k in inc})["facts"]
         payload = {"service": inc["service"], "hypothesis": hyp["memory"], "cause_type": hmeta.get("cause_type"),
                    "deploys": inc["deploys"], "facts": facts}
         res = self.think("plan", payload, ctx)
         idmap = {c["ref"]: c["id"] for c in ctx}
+        for o in res.get("options", []):
+            o["why"] = deref(str(o.get("why", "")), idmap)
         chosen = next(o for o in res["options"] if o.get("chosen"))
         self.step("plan", input="hypothesis + runbooks + approved lessons",
                   output=f"chosen: {chosen['action']} ({chosen['command']})" + "".join(
@@ -500,8 +608,14 @@ class Remediation(Agent):
             mark = "CHOSEN  " if o.get("chosen") else "rejected"
             say("remediation", f"{mark} {o['action']}: {o['why']}")
 
-        if chosen["command"].startswith("page "):
-            raise SystemExit(f"{inc['id']}: no safe automated fix; escalated to a human. The trail so far is in Meko.")
+        if chosen["command"].startswith("page "):  # no confident fix: hand it to a person, on the record
+            r.status = "escalated"
+            r.minutes_to_mitigate = r.minutes
+            self.step("escalate", input=chosen["command"], output=f"escalated to a human: {chosen['why']}",
+                      reasoning="No runbook fix applies with confidence. A wrong automated change is worse than a page.",
+                      plan=["postmortem"])
+            say("remediation", paint(f"escalated to a human: {chosen['why']}", "bad"))
+            return
 
         # 3. approval: production change policy needs a human
         ok, who = r.approver(f"{chosen['command']}  (incident {inc['id']})")
@@ -522,18 +636,18 @@ class Remediation(Agent):
         art = self.meko.put_artifact(self.conversation_id, f"{inc['id']}-metrics-after.json", after,
                                      "application/json", agent_id=self.agent_id, datapack_id=r.datapack_id)
         r.evidence["metrics-after.json"] = art["content_hash"]
-        a = inc["after_fix"]
+        a, before = inc["after_fix"], metrics_of(inc)
         healthy = a["origin_5xx_percent"] < 0.5 and a["pool_wait_p99_ms"] < 50
         self.step("verify", input="metrics after the fix",
                   output=f"5xx {a['origin_5xx_percent']}%, pool wait p99 {a['pool_wait_p99_ms']} ms -> {'mitigated' if healthy else 'NOT mitigated'}",
                   reasoning="Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.",
                   plan=["hand off to postmortem"], evidence=[art["content_hash"]],
                   extra={"evidence_files": {"metrics-after.json": art["content_hash"]}})
-        self.remember(f"{inc['id']} outcome: {chosen['action']} fixed it. 5xx {inc['metrics']['origin_5xx_percent']}% -> "
+        self.remember(f"{inc['id']} outcome: {chosen['action']} fixed it. 5xx {before.get('origin_5xx_percent')}% -> "
                       f"{a['origin_5xx_percent']}%. Approved by {who}.", "outcome", action=chosen["action"])
         say("remediation", f"executed (simulated): {chosen['command']}")
-        say("remediation", f"verified: 5xx {inc['metrics']['origin_5xx_percent']}% -> {a['origin_5xx_percent']}%, "
-                           f"pool wait p99 {inc['metrics']['pool_wait_p99_ms']} -> {a['pool_wait_p99_ms']} ms")
+        say("remediation", f"verified: 5xx {before.get('origin_5xx_percent')}% -> {a['origin_5xx_percent']}%, "
+                           f"pool wait p99 {before.get('pool_wait_p99_ms')} -> {a['pool_wait_p99_ms']} ms")
 
 
 class Postmortem(Agent):
@@ -582,6 +696,8 @@ class Postmortem(Agent):
                   sim="recall", extra={"fallback": res.get("fallback")})
         (r.ws.home / f"{inc['id']}-postmortem.md").write_text(body)
         say("postmortem", f"postmortem stored as artifact sha256 {art['content_hash'][:12]}")
+        if r.lesson_checks:
+            self.update_track_records()
         if r.known_pattern:
             # The pattern is already team knowledge: record a confirmation, do not propose a duplicate.
             ids = [self.remember(f"{inc['id']} confirms approved learning {r.known_pattern}: same failure pattern "
@@ -592,13 +708,44 @@ class Postmortem(Agent):
                       plan=["done"], cites=[r.known_pattern, f"memory:{ids[0]}"], sim="recall")
             say("postmortem", f"no new lesson: {inc['id']} confirms {_short(r.known_pattern)} (evidence added, no duplicate)")
             return art["content_hash"]
-        ids = [self.remember(l, "learning", status="proposed") for l in learnings]
+        ids = [self.remember(l, "learning", status="proposed", cause_type=r.cause_type or "other") for l in learnings]
         self.step("propose_learnings", input="postmortem", output=f"proposed {len(ids)} lessons: " + ", ".join(i[:8] for i in ids),
                   reasoning="Agents propose, humans approve. Only approved lessons become shared team knowledge.",
                   plan=["wait for human review"], cites=[f"memory:{i}" for i in ids], sim="recall")
         for l in learnings:
             say("postmortem", f"proposed lesson: {l[:110]}...")
         return art["content_hash"]
+
+
+    def update_track_records(self) -> None:
+        """Every approved lesson that triage checked gets one more line in its track record: a memory this agent
+        keeps current with memory_update, so Meko's memory history shows how the lesson held up, incident by incident."""
+        inc, r = self.run.incident, self.run
+        lines, cites = [], []
+        for c in r.lesson_checks:
+            verdict = "held" if c.get("match") else "did not fit"
+            # the short "lacks ..." comes from the lesson's signature and this incident's signals, whoever reasoned
+            sig = signature_of(r.lesson_texts.get(c["lesson"], "")) or []
+            lacks = [x for x in sig if x not in (r.signals or [])]
+            entry = f"{inc['id']} ({inc['service']}) {verdict}" + (f", lacks {', '.join(lacks)}" if lacks and not c.get("match") else "")
+            tr = self.track_record(c["lesson"])
+            if tr:
+                text = tr["memory"].rstrip(".") + f". {entry}."
+                self.meko.call("memory_update", memory_id=tr["id"], text=text, **self._args())
+                mid, how = tr["id"], "updated"
+            else:
+                text = f"Track record of {c['lesson']}: {entry}."
+                mid, how = self.remember(text, "track_record", lesson=c["lesson"]), "started"
+            self.seen[f"memory:{mid}"] = text
+            cites.append(f"memory:{mid}")
+            lines.append(f"{how} track record of {_short(c['lesson'])}: {verdict} on {inc['id']}")
+        self.step("track_record", input=f"{len(r.lesson_checks)} lesson checks from triage",
+                  output="; ".join(lines),
+                  reasoning="A lesson earns trust from where it held and where it did not. memory_update keeps one "
+                            "record per lesson, and Meko keeps every earlier version in its memory history.",
+                  plan=["confirm or propose lessons"], cites=cites)
+        for ln in lines:
+            say("postmortem", ln)
 
 
 # --------------------------------------------------------------------------- #
@@ -660,8 +807,37 @@ def run_incident(ws: Workspace, incident_id: str, reasoner: RuleReasoner,
         "lessons_rejected": run.lessons_rejected, "agent_steps": run.steps, "model_calls": run.model_calls,
         "model_tokens_in": run.tokens, "model_tokens_out": run.tokens_out, "tokens_measured": int(run.measured),
         "fallbacks": run.fallbacks, "minutes_to_mitigate": run.minutes_to_mitigate,
-        "approved_by": run.approved_by, "status": "mitigated"})
+        "approved_by": run.approved_by, "status": run.status, "cause_type": run.cause_type,
+        "truth_cause": (inc.get("truth") or {}).get("cause_type"), "wall_seconds": round(time.monotonic() - run.started, 1)})
+    for c in run.lesson_checks:
+        ws.ledger.add_lesson_check(inc["id"], c["lesson"].split(":", 1)[-1], bool(c.get("match")), c.get("reason", ""))
+    try:
+        ws.sync_ledger_to_kb()
+    except MekoError as exc:
+        say("meko", paint(f"ledger summary not uploaded: {str(exc)[:120]}", "dim"))
     return run
+
+
+def incident_conversations(ws: Workspace, incident_id: str) -> list[tuple[str, str]]:
+    """(agent_id, conversation_id) for every agent conversation of one incident."""
+    out = []
+    for agent in ("triage-agent", "remediation-agent", "postmortem-agent"):
+        convs = ws.meko.call("conversation_list", agent_id=agent, datapack_id=ws.datapack_id, limit=200).get("conversations", [])
+        out += [(agent, c["id"]) for c in convs
+                if (c.get("metadata") or {}).get("incident") == incident_id and (c.get("agent_id") or agent) == agent]
+    return out
+
+
+def extracted_candidates(ws: Workspace, incident_id: str) -> list[dict]:
+    """Lessons Meko's own memory extractor pulled out of this incident's trace (source "extract"). Each one
+    points at the message it came from. They wait for the same human review as the agents' proposals."""
+    out = []
+    for agent, conv in incident_conversations(ws, incident_id):
+        rows = ws.meko.call("memory_get_all", agent_id=agent, datapack_id=ws.datapack_id, conversation_id=conv,
+                            run_id=conv).get("memories", [])
+        out += [{"id": m["id"], "memory": m.get("data", ""), "message_id": m.get("message_id", ""), "agent": agent}
+                for m in rows if m.get("source") == "extract"]
+    return out
 
 
 def review_learnings(ws: Workspace, incident_id: str, approve, reviewer: str, reject: tuple = ()) -> list[str]:
@@ -685,17 +861,20 @@ def review_learnings(ws: Workspace, incident_id: str, approve, reviewer: str, re
                 if all((m.get("metadata") or {}).get(k) == v for k, v in filters.items())]
         ws.note_fallback(f"memory_search found no lessons for {incident_id} above the similarity floor; listed memories instead")
     for h in hits:
-        say("human", f"lesson {h['id'][:8]}: {h['memory'][:120]}...")
-    if not hits or not approve:
+        say("human", f"lesson {h['id'][:8]} (proposed by the postmortem agent): {h['memory'][:120]}...")
+    extracted = extracted_candidates(ws, incident_id)
+    for h in extracted:
+        say("human", f"lesson {h['id'][:8]} (extracted by Meko from message {h['message_id'][:8]}): {h['memory'][:110]}...")
+    if not (hits or extracted) or not approve:
         return []
 
     def picked(h, prefixes):
         return any(h["id"].startswith(p) for p in prefixes)
-    if approve is True or approve == "all":
+    if approve is True or approve == "all":  # "all" covers the agents' proposals; Meko's extractions need their id
         ok = [h for h in hits if not picked(h, reject)]
     else:
-        ok = [h for h in hits if picked(h, approve) and not picked(h, reject)]
-    no = [h for h in hits if h not in ok]
+        ok = [h for h in hits + extracted if picked(h, approve) and not picked(h, reject)]
+    no = [h for h in hits + extracted if h not in ok]
     promoted = []
     if ok:
         rep = meko.call("memory_promote", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
@@ -705,6 +884,9 @@ def review_learnings(ws: Workspace, incident_id: str, approve, reviewer: str, re
     seq = max([(t.get("metadata") or {}).get("seq", 0) for t in trail] + [0]) + 1
     prev = next(((t.get("metadata") or {}).get("turn_hash", "") for t in reversed(trail)), "")
     inp = f"review {len(hits)} proposed lessons from {incident_id}"
+    for h in ok:
+        ws.ledger.add_lesson(h["id"], incident_id, (inc.get("truth") or {}).get("cause_type"),
+                             signature_of(h["memory"]) is None, "meko-extractor" if h in extracted else "postmortem-agent")
     out = f"approved and promoted {len(promoted)} to collective memory; rejected {len(no)}"
     why = "Reviewed each lesson against the postmortem and its evidence. Approved lessons are shared with every agent."
     plan = ["share with every agent"]

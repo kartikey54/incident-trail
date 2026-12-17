@@ -1,0 +1,23 @@
+{
+  "id": "INC-108",
+  "title": "catalog-api 5xx, pool timeouts after a deploy",
+  "service": "catalog-api",
+  "opened_at": "2027-01-14T13:47:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "catalog-api", "value": "8.4%", "threshold": "2%", "fired_at": "2027-01-14T13:45:20Z", "severity": "page"},
+    {"name": "kafka_consumer_lag", "group": "analytics-events", "value": "15200", "threshold": "10000", "fired_at": "2027-01-14T13:30:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "catalog-api", "version": "v7.4.0", "previous": "v7.3.5", "at": "2027-01-14T13:25:00Z", "by": "ci",
+     "config_diff": {"BULK_PRICE_IMPORT": ["false", "true"]}}
+  ],
+  "logs": [
+    "2027-01-14T13:38:02Z WARN  catalog-api HikariPool-1 - Connection leak detection triggered for connection org.postgresql.jdbc.PgConnection@5e1d, stack trace follows: at com.shop.catalog.PriceImporter.importBatch",
+    "2027-01-14T13:44:51Z ERROR catalog-api HikariPool-1 - Connection is not available, request timed out after 30000ms (total=30, active=30, idle=0, waiting=88)",
+    "2027-01-14T13:44:51Z ERROR catalog-api GET /v1/products/77812 500",
+    "2027-01-14T13:44:58Z ERROR catalog-api HikariPool-1 - Connection is not available, request timed out after 30000ms (total=30, active=30, idle=0, waiting=95)"
+  ],
+  "metrics_text": "# scraped 2027-01-14T13:46:00Z\nhttp_5xx_percent{service=\"catalog-api\"} 8.4\nhikaricp_connections_active{pool=\"HikariPool-1\"} 30\nhikaricp_connections_max{pool=\"HikariPool-1\"} 30\nhikaricp_connections_acquire_seconds{pool=\"HikariPool-1\",quantile=\"0.99\"} 30.0\npg_cpu_percent{cluster=\"catalog-db\"} 14\npg_locks_waiting{cluster=\"catalog-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.2, "pool_wait_p99_ms": 7, "pool_active": 8, "pool_max": 30},
+  "truth": {"cause_type": "connection_leak", "note": "ground truth for scoring only; never shown to the agents"}
+}

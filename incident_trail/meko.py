@@ -97,6 +97,18 @@ class Meko:
             raise MekoError(f"{tool}: {text[:400]}")
         return data
 
+    def memory_history(self, memory_id: str, datapack_id: str) -> list[dict]:
+        """Every version of a memory (ADD, then each UPDATE), from Meko's REST API. No MCP tool lists it yet."""
+        base = self.url.rsplit("/mcp", 1)[0] + "/api/v1"
+        req = urllib.request.Request(f"{base}/memories/{memory_id}/history?datapack_id={datapack_id}",
+                                     headers={"Authorization": f"Bearer {self.token}"})
+        self.calls.append("memory_history (REST)")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return (json.loads(resp.read()).get("data") or {}).get("history") or []
+        except (urllib.error.URLError, ValueError):
+            return []
+
     def tools(self) -> list[str]:
         return [t["name"] for t in self._post("tools/list", {}).get("tools", [])]
 

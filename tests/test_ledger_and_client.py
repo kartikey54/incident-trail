@@ -31,6 +31,48 @@ class LedgerTest(unittest.TestCase):
             led.reset()
             self.assertFalse(led.has_incident("INC-1"))
 
+    def test_lesson_scores_in_sql(self):
+        with tempfile.TemporaryDirectory() as d:
+            led = Ledger(url="", home=Path(d), arm="t")
+            base = {"service": "s", "title": "t", "datapack_id": "dp", "reasoner": "rules", "model": "m",
+                    "lessons_rejected": 0, "agent_steps": 1, "model_calls": 1, "model_tokens_in": 1, "model_tokens_out": 1,
+                    "tokens_measured": 0, "fallbacks": 0, "minutes_to_mitigate": 1, "approved_by": "me", "status": "mitigated"}
+            led.add_incident(dict(base, incident_id="INC-1", known_pattern=None, truth_cause="pool", cause_type="pool"))
+            led.add_incident(dict(base, incident_id="INC-2", known_pattern="learning:L1", truth_cause="pool", cause_type="pool"))
+            led.add_incident(dict(base, incident_id="INC-3", known_pattern=None, truth_cause="query", cause_type="query"))
+            led.add_lesson("L1", "INC-1", "pool", False, "postmortem-agent")
+            led.add_lesson("G1", "INC-1", "pool", True, "postmortem-agent")
+            led.add_lesson_check("INC-2", "L1", True, "fits")
+            led.add_lesson_check("INC-2", "G1", False, "guardrail")
+            led.add_lesson_check("INC-3", "L1", False, "lacks db_healthy")
+            sc = led.lesson_scores()
+            self.assertEqual((sc["correct_accepts"], sc["correct_rejects"], sc["wrong_accepts"], sc["missed_accepts"]), (1, 2, 0, 0))
+            self.assertEqual([r["outcome"] for r in sc["incidents"]], ["correctly not reused", "correct reuse", "correctly not reused"])
+            from incident_trail.ledger import ledger_markdown
+            md = ledger_markdown(led)
+            self.assertIn("## Cause pool: 2 incidents", md)
+            self.assertNotIn("truth", md)  # the scoring labels never go to Meko
+
+
+class DoctorHintTest(unittest.TestCase):
+    def test_symlink_start_gets_the_real_fix(self):
+        import os
+        import stat
+        from unittest import mock
+        from incident_trail import __main__ as cli
+        with tempfile.TemporaryDirectory() as d:
+            real = Path(d) / "app" / "bin"
+            real.mkdir(parents=True)
+            exe = real / "meko"
+            exe.write_text("#!/bin/sh\necho \"  ! Context engine  unavailable (the context engine isn't built in /x/.local/context_engine)\"\n")
+            exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+            link = Path(d) / "meko"
+            link.symlink_to(exe)
+            with mock.patch.object(cli.shutil, "which", return_value=str(link)):
+                hint = cli.context_engine_hint()
+        self.assertIn("isn't built in", hint)
+        self.assertIn(f"{os.path.realpath(exe)} start", hint)  # the real path, not the link
+
 
 class FakeMcp(BaseHTTPRequestHandler):
     """Answers tools/call like Meko: JSON for most tools, an event stream for 'sse_tool'."""

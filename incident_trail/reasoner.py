@@ -36,9 +36,13 @@ def _ts(s: str) -> datetime:
 
 
 # --------------------------------------------------------------------------- #
-# Evidence -> named signals (deterministic, shared by every reasoner)
+# Evidence -> named signals (the code path; in Claude mode the model reads the raw
+# evidence itself and this detector is the cross-check and the offline fallback)
 # --------------------------------------------------------------------------- #
-POOL_LOG = re.compile(r"timeout acquiring connection|connection is not available|queuepool limit|pool_timeout", re.I)
+# Generic shapes, not one product's wording: "<pool|connection> ... <timeout|timed out|not available|...>".
+POOL_LOG = re.compile(r"(pool|conn(ection)?s?)[^\n]{0,80}?(timeout|timed out|not available|deadline exceeded|limit of)"
+                      r"|failed to acquire conn", re.I)
+LEAK_LOG = re.compile(r"\bleak", re.I)
 SIGNAL_TEXT = {
     "pool_timeouts_in_logs": "repeated connection-pool timeouts in the logs",
     "pool_saturated": "pool saturated (active connections at the maximum)",
@@ -47,15 +51,87 @@ SIGNAL_TEXT = {
     "recent_deploy": "a deploy in the 30 minutes before the page",
     "no_recent_deploy": "no deploy in the 30 minutes before the page",
     "pool_lowered_by_deploy": "that deploy lowered a connection pool size",
+    "pool_lowered_outside_deploy": "a manual config change (not a deploy) lowered a connection pool size in the hour before the page",
     "long_running_query": "one database session running for more than 5 minutes",
+    "connection_leak_suspected": "the logs report a connection leak (connections borrowed and never returned)",
 }
+CAUSE_TYPES = ["pool_lowered_by_deploy", "pool_lowered_outside_deploy", "runaway_query", "connection_leak", "other"]
+
+# metric name shapes -> the few numbers the rules need (HikariCP, pgxpool, SQLAlchemy, generic exporters)
+METRIC_SHAPES = [
+    ("pool_active", r"pool.*(active|acquired)|connections_active"),
+    ("pool_max", r"pool.*max|connections_max"),
+    ("pool_wait_seconds_p99", r"(acquire|wait).*seconds"),
+    ("db_cpu_percent", r"(pg|db).*cpu"),
+    ("db_lock_waits", r"lock.*wait"),
+    ("origin_5xx_percent", r"5xx"),
+]
+
+
+def parse_metrics_text(text: str) -> dict:
+    """Prometheus text exposition -> the numbers the rules use. Unknown names are ignored."""
+    vals: dict[str, float] = {}
+    for ln in text.splitlines():
+        mt = re.match(r"\s*([a-zA-Z_:][\w:]*)(\{[^}]*\})?\s+([-+\d.eE]+)\s*$", ln)
+        if mt:
+            vals.setdefault(mt.group(1), float(mt.group(3)))
+    out: dict = {}
+    for key, pat in METRIC_SHAPES:
+        hit = next((v for k, v in vals.items() if re.search(pat, k)), None)
+        if hit is not None:
+            out[key] = hit
+    if "pool_wait_seconds_p99" in out:
+        out["pool_wait_p99_ms"] = int(out.pop("pool_wait_seconds_p99") * 1000)
+    for k in ("pool_active", "pool_max", "db_lock_waits"):
+        if k in out:
+            out[k] = int(out[k])
+    return out
+
+
+def parse_db_activity(text: str) -> dict | None:
+    """psql-style pg_stat_activity table -> the longest active session, if any ran over 5 minutes."""
+    rows = [[c.strip() for c in ln.split("|")] for ln in text.splitlines() if "|" in ln]
+    if not rows:
+        return None
+    head, best = rows[0], None
+    col = {name: i for i, name in enumerate(head)}
+    for r in rows[1:]:
+        try:
+            rt = int(r[col["runtime_s"]])
+        except (KeyError, ValueError, IndexError):
+            continue
+        if r[col.get("state", 0)] == "active" and (best is None or rt > best["runtime_s"]):
+            best = {"pid": int(r[col["pid"]]), "app": r[col["application_name"]], "runtime_s": rt,
+                    "state": "active", "query": r[col["query"]]}
+    return best
+
+
+def metrics_of(p: dict) -> dict:
+    """The numbers in the evidence: a structured block, or parsed from raw exporter text."""
+    m = dict(p.get("metrics") or {})
+    if p.get("metrics_text"):
+        m = {**parse_metrics_text(p["metrics_text"]), **m}
+    if p.get("db_activity") and "top_query" not in m:
+        q = parse_db_activity(p["db_activity"])
+        if q:
+            m["top_query"] = q
+    return m
+
+
+def _lowered_pool(diff: dict) -> tuple[str, str, str] | None:
+    for key, (old, new) in (diff or {}).items():
+        if "pool" in key.lower() and str(old).isdigit() and str(new).isdigit() and int(new) < int(old):
+            return key, old, new
+    return None
 
 
 def detect_signals(p: dict) -> dict:
     """Return {"signals": [names], "facts": {...}} from the incident evidence."""
-    m, sig, facts = p.get("metrics") or {}, [], {}
+    m, sig, facts = metrics_of(p), [], {}
     if sum(1 for ln in p.get("logs", []) if POOL_LOG.search(ln)) >= 2:
         sig.append("pool_timeouts_in_logs")
+    if any(LEAK_LOG.search(ln) for ln in p.get("logs", [])):
+        sig.append("connection_leak_suspected")
     if m.get("pool_max") and m.get("pool_active", 0) >= m["pool_max"]:
         sig.append("pool_saturated")
     cpu, locks = m.get("db_cpu_percent", 0), m.get("db_lock_waits", 0)
@@ -71,10 +147,17 @@ def detect_signals(p: dict) -> dict:
     sig.append("recent_deploy" if recent else "no_recent_deploy")
     for d, minutes in recent:
         facts["deploy"] = {"version": d["version"], "previous": d["previous"], "minutes_before": minutes}
-        for key, (old, new) in (d.get("config_diff") or {}).items():
-            if "pool" in key.lower() and str(old).isdigit() and str(new).isdigit() and int(new) < int(old):
-                sig.append("pool_lowered_by_deploy")
-                facts["config_change"] = {"key": key, "old": old, "new": new}
+        low = _lowered_pool(d.get("config_diff"))
+        if low:
+            sig.append("pool_lowered_by_deploy")
+            facts["config_change"] = {"key": low[0], "old": low[1], "new": low[2]}
+    for c in p.get("config_changes", []):
+        minutes = (_ts(p["opened_at"]) - _ts(c["at"])).total_seconds() / 60
+        low = _lowered_pool(c.get("diff"))
+        if 0 <= minutes <= 60 and low:
+            sig.append("pool_lowered_outside_deploy")
+            facts["manual_change"] = {"key": low[0], "old": low[1], "new": low[2], "change_id": c.get("change_id"),
+                                      "by": c.get("by"), "minutes_before": int(minutes)}
     q = m.get("top_query") or {}
     if q.get("runtime_s", 0) > 300:
         sig.append("long_running_query")
@@ -89,13 +172,18 @@ def signature_of(text: str) -> list[str] | None:
 
 
 SCHEMAS = {
+    "extract_signals": '{"signals": [signal names from the list below that the raw evidence shows], "evidence": '
+                       '{"<signal name>": "the short quote or number in the data that shows it"}} (read the logs, metrics, '
+                       'deploys and config changes yourself; leave out any signal the data does not show). Signals: '
+                       + "; ".join(f"{k} = {v}" for k, v in SIGNAL_TEXT.items()),
     "match_lessons": '{"checks": [{"lesson": context id, "match": bool, "reason": "one sentence naming the signals that '
                      'agree or differ"}]} (one check per approved learning in the context; match only when every part '
-                     'of the lesson\'s pattern is present in this incident)',
+                     'of the lesson\'s pattern is present in this incident; a lesson\'s track record says where it held '
+                     'and where it did not)',
     "rule_out": '{"verdicts": [{"alert": str, "related": true | false | null, "reason": "one short sentence", '
                 '"cites": [context ids]}]} (only the non-paging alerts; null when no runbook covers the alert)',
-    "diagnose": '{"hypothesis": "one sentence", "cause_type": "short snake_case label", "confidence": float 0-1, '
-                '"signals": ["short phrase", max 5], "cites": [context ids]}',
+    "diagnose": '{"hypothesis": "one sentence", "cause_type": one of ' + " | ".join(CAUSE_TYPES) + ', '
+                '"confidence": float 0-1, "signals": ["short phrase", max 5], "cites": [context ids]}',
     "plan": '{"options": [{"action": str, "command": str, "chosen": bool, "why": "one sentence"}], "cites": [context ids]} '
             '(exactly one option chosen; prefer the runbooks and approved learnings; if an approved learning already '
             'covers this cause, give only the option it prescribes)',
@@ -125,6 +213,9 @@ class RuleReasoner:
         return result, {"tokens_in": est_tokens(prompt), "tokens_out": est_tokens(json.dumps(result)), "measured": False}
 
     # -- tasks -------------------------------------------------------------
+    def extract_signals(self, p: dict, context: list[dict]) -> dict:
+        return {"signals": detect_signals(p)["signals"], "evidence": {}}
+
     def match_lessons(self, p: dict, context: list[dict]) -> dict:
         have = set(p["signals"])
         checks = []
@@ -138,7 +229,7 @@ class RuleReasoner:
             missing = [s for s in sig if s not in have]
             if missing:
                 reason = "differs: this incident lacks " + ", ".join(missing)
-                extra = [s for s in ("db_saturated", "no_recent_deploy", "long_running_query") if s in have and s not in sig]
+                extra = [s for s in sorted(have - set(sig)) if s not in ("pool_timeouts_in_logs", "pool_saturated")]
                 if extra:
                     reason += "; it shows " + ", ".join(extra)
             else:
@@ -173,6 +264,16 @@ class RuleReasoner:
             cc, d = facts["config_change"], facts["deploy"]
             hyp = f"Connection pool exhausted: {d['version']} lowered {cc['key']} from {cc['old']} to {cc['new']}"
             cause, words = "pool_lowered_by_deploy", ("pool",)
+        elif {"pool_lowered_outside_deploy", "pool_timeouts_in_logs"} <= have:
+            mc = facts["manual_change"]
+            hyp = (f"Connection pool exhausted: manual change {mc['change_id']} by {mc['by']} set {mc['key']} from "
+                   f"{mc['old']} to {mc['new']} outside any deploy, {mc['minutes_before']} minutes before the page")
+            cause, words = "pool_lowered_outside_deploy", ("manual", "drift", "revert")
+        elif {"connection_leak_suspected", "pool_saturated", "recent_deploy"} <= have and "db_healthy" in have:
+            d = facts.get("deploy") or {}
+            hyp = (f"Connection leak in {d.get('version', 'the new release')}: new code borrows connections and does not "
+                   f"return them, so the pool fills up while the database stays idle")
+            cause, words = "connection_leak", ("leak", "roll back")
         elif {"long_running_query", "db_saturated"} <= have:
             q = facts["top_query"]
             hyp = (f"Database saturated by a long-running {q.get('app', 'batch')} query (pid {q.get('pid')}, "
@@ -199,6 +300,25 @@ class RuleReasoner:
                  "why": "the runbook says not to: it hides the real change and drifts from git"},
                 {"action": "restart pods", "command": f"kubectl rollout restart deploy/{svc}", "chosen": False,
                  "why": "no leak suspected; the low pool size would come straight back"}]
+        elif cause == "pool_lowered_outside_deploy" and facts.get("manual_change"):
+            mc = facts["manual_change"]
+            best = {"action": f"revert manual change {mc['change_id']} ({mc['key']} back to {mc['old']} from git)",
+                    "command": f"configctl revert {svc} {mc['change_id']}", "chosen": True,
+                    "why": "the config-drift runbook says to revert the hand change; it restores the value in git"}
+            others = [
+                {"action": f"roll back {svc} to its previous release", "command": f"deployctl rollback {svc}", "chosen": False,
+                 "why": "the last deploy is days old and did not touch the pool; a rollback keeps the drifted value"},
+                {"action": "raise the pool size by hand", "command": f"kubectl set env deploy/{svc} ...", "chosen": False,
+                 "why": "another manual change on top of the first; the runbook says not to"}]
+        elif cause == "connection_leak" and p.get("deploys"):
+            d = p["deploys"][0]
+            best = {"action": f"roll back {svc} to {d['previous']}", "command": f"deployctl rollback {svc} --to {d['previous']}",
+                    "chosen": True, "why": "the leak started with the last deploy; rolling back removes the leaking code"}
+            others = [
+                {"action": "restart pods", "command": f"kubectl rollout restart deploy/{svc}", "chosen": False,
+                 "why": "frees the leaked connections for a few minutes, then the leak fills the pool again"},
+                {"action": "raise the pool size", "command": f"kubectl set env deploy/{svc} ...", "chosen": False,
+                 "why": "a leak fills any pool size; it only delays the outage"}]
         elif cause == "runaway_query":
             q = facts.get("top_query") or {}
             best = {"action": f"terminate the runaway {q.get('app', 'batch')} session (pid {q.get('pid')})",
@@ -225,6 +345,12 @@ class RuleReasoner:
         if cause == "pool_lowered_by_deploy" and facts.get("config_change"):
             learnings.append(f"Guardrail: CI should flag any change to {facts['config_change']['key']} or another "
                              f"pool size that lowers it by more than half.")
+        elif cause == "pool_lowered_outside_deploy" and facts.get("manual_change"):
+            learnings.append(f"Guardrail: block hand edits (kubectl set env) of {facts['manual_change']['key']} and other "
+                             f"pool settings in production; pool changes go through git and review.")
+        elif cause == "connection_leak":
+            learnings.append("Guardrail: alert on 'connection leak detection triggered' log lines, so a leak pages "
+                             "before the pool runs out.")
         elif cause == "runaway_query" and facts.get("top_query"):
             q = facts["top_query"]
             learnings.append(f"Guardrail: give {q.get('app', 'batch jobs')} a statement timeout so one run cannot "
@@ -278,14 +404,16 @@ class ClaudeReasoner(RuleReasoner):
             result = json.loads(match.group(0)) if match else None
         except json.JSONDecodeError:
             result = None
-        required = {"match_lessons": ["checks"], "rule_out": ["verdicts"],
+        required = {"extract_signals": ["signals"], "match_lessons": ["checks"], "rule_out": ["verdicts"],
                     "diagnose": ["hypothesis", "confidence", "signals"],
                     "plan": ["options"], "postmortem": ["summary", "root_cause", "learnings"]}[task]
         if isinstance(result, dict) and task == "plan" and not any(o.get("chosen") for o in result.get("options", [])):
             result = None
         if isinstance(result, dict) and task == "diagnose":
             result.setdefault("cites", [])
-            result.setdefault("cause_type", "unknown")
+            result.setdefault("cause_type", "other")
+        if isinstance(result, dict) and task == "extract_signals":
+            result["signals"] = sorted({x for x in result.get("signals", []) if x in SIGNAL_TEXT})
         if not isinstance(result, dict) or any(k not in result for k in required):
             result, _ = super().run(task, payload, context)
             result["fallback"] = "model reply was not usable JSON; used rules"

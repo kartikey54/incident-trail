@@ -40,7 +40,29 @@ SCHEMA = [
         minutes_to_mitigate INTEGER NOT NULL,
         approved_by TEXT,
         status TEXT NOT NULL,
+        cause_type TEXT,
+        truth_cause TEXT,
+        wall_seconds REAL,
         PRIMARY KEY (arm, incident_id)
+    )""",
+    # one row per approved lesson: where it came from and what it is about (truth_cause is for scoring only)
+    """CREATE TABLE IF NOT EXISTS it_lessons (
+        arm TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        source_incident TEXT NOT NULL,
+        cause_type TEXT,
+        guardrail INTEGER NOT NULL,
+        origin TEXT NOT NULL,
+        PRIMARY KEY (arm, lesson_id)
+    )""",
+    # one row per lesson check triage made: accepted or rejected, and why
+    """CREATE TABLE IF NOT EXISTS it_lesson_checks (
+        arm TEXT NOT NULL,
+        incident_id TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        accepted INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        PRIMARY KEY (arm, incident_id, lesson_id)
     )""",
     """CREATE TABLE IF NOT EXISTS it_decisions (
         arm TEXT NOT NULL,
@@ -61,6 +83,20 @@ SCHEMA = [
     "CREATE VIEW IF NOT EXISTS incidents AS SELECT * FROM it_incidents",
     "CREATE VIEW IF NOT EXISTS decisions AS SELECT * FROM it_decisions",
 ]
+
+# Columns added after the first release; older ledgers get them on start.
+MIGRATIONS = ["ALTER TABLE it_incidents ADD COLUMN cause_type TEXT", "ALTER TABLE it_incidents ADD COLUMN truth_cause TEXT",
+              "ALTER TABLE it_incidents ADD COLUMN wall_seconds REAL"]
+
+# Was each lesson check right? A pattern lesson should be accepted exactly when the incident has the same
+# cause as the incident it came from; a guardrail should never be accepted.
+LESSON_SCORE_SQL = """SELECT c.incident_id, c.lesson_id, c.accepted,
+       CASE WHEN l.guardrail = 0 AND l.cause_type = i.truth_cause THEN 1 ELSE 0 END AS should_accept, c.reason
+FROM it_lesson_checks c
+JOIN it_lessons l ON l.arm = c.arm AND l.lesson_id = c.lesson_id
+JOIN it_incidents i ON i.arm = c.arm AND i.incident_id = c.incident_id
+WHERE c.arm = ?
+ORDER BY c.incident_id, c.lesson_id"""
 
 # The audit question an SRE lead asks: which production changes did a human approve,
 # what did they cost, and which Meko message explains each one?
@@ -106,6 +142,11 @@ class Ledger:
             except Exception:  # noqa: BLE001  (an old table or view with the same name)
                 if "VIEW" not in stmt:
                     raise
+        for stmt in MIGRATIONS:
+            try:
+                self.conn.execute(stmt)
+            except Exception:  # noqa: BLE001  (the column is already there)
+                pass
 
     def _q(self, sql: str) -> str:
         return sql.replace("?", self.ph)
@@ -118,6 +159,8 @@ class Ledger:
             return []
 
     def reset(self) -> None:
+        self.execute("DELETE FROM it_lesson_checks WHERE arm = ?", (self.arm,))
+        self.execute("DELETE FROM it_lessons WHERE arm = ?", (self.arm,))
         self.execute("DELETE FROM it_decisions WHERE arm = ?", (self.arm,))
         self.execute("DELETE FROM it_incidents WHERE arm = ?", (self.arm,))
 
@@ -138,14 +181,70 @@ class Ledger:
             tuple(row[c] for c in cols),
         )
 
+    def add_lesson(self, lesson_id: str, source_incident: str, cause_type: str | None, guardrail: bool, origin: str) -> None:
+        self.execute("DELETE FROM it_lessons WHERE arm = ? AND lesson_id = ?", (self.arm, lesson_id))
+        self.execute("INSERT INTO it_lessons (arm, lesson_id, source_incident, cause_type, guardrail, origin) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", (self.arm, lesson_id, source_incident, cause_type, int(guardrail), origin))
+
+    def add_lesson_check(self, incident_id: str, lesson_id: str, accepted: bool, reason: str) -> None:
+        self.execute("DELETE FROM it_lesson_checks WHERE arm = ? AND incident_id = ? AND lesson_id = ?",
+                     (self.arm, incident_id, lesson_id))
+        self.execute("INSERT INTO it_lesson_checks (arm, incident_id, lesson_id, accepted, reason) VALUES (?, ?, ?, ?, ?)",
+                     (self.arm, incident_id, lesson_id, int(accepted), reason[:500]))
+
+    def lesson_scores(self) -> dict:
+        """Check-level confusion matrix plus incident-level outcomes, from SQL alone."""
+        rows = self.execute(LESSON_SCORE_SQL, (self.arm,))
+        m = {"correct_accepts": 0, "correct_rejects": 0, "wrong_accepts": 0, "missed_accepts": 0}
+        for _, _, acc, should, _ in rows:
+            key = ("correct_accepts" if should else "wrong_accepts") if acc else ("missed_accepts" if should else "correct_rejects")
+            m[key] += 1
+        lessons = self.execute("SELECT lesson_id, source_incident, cause_type, guardrail FROM it_lessons WHERE arm = ?", (self.arm,))
+        out = []
+        for inc, known, truth, cause in self.execute(
+                "SELECT incident_id, known_pattern, truth_cause, cause_type FROM it_incidents WHERE arm = ? ORDER BY incident_id",
+                (self.arm,)):
+            avail = any(src < inc and c == truth and not g for _, src, c, g in lessons)
+            used = next((c for lid, _, c, g in lessons if known and known.endswith(lid)), None) if known else None
+            outcome = ("correct reuse" if used == truth else "wrong reuse") if known else (
+                "missed reuse" if avail else "correctly not reused")
+            out.append({"incident": inc, "outcome": outcome, "lesson_available": avail, "diagnosis_correct": cause == truth})
+        m["incidents"] = out
+        m["checks"] = len(rows)
+        return m
+
     def has_incident(self, incident_id: str) -> bool:
         return bool(self.execute("SELECT 1 FROM it_incidents WHERE arm = ? AND incident_id = ?", (self.arm, incident_id)))
 
     def report(self) -> list[tuple]:
         return self.execute(
             """SELECT incident_id, service, agent_steps, minutes_to_mitigate, model_tokens_in, model_tokens_out,
-                      known_pattern, lessons_rejected, tokens_measured, model, fallbacks
+                      known_pattern, lessons_rejected, tokens_measured, model, fallbacks, model_calls, wall_seconds
                FROM it_incidents WHERE arm = ? ORDER BY incident_id""", (self.arm,))
 
     def audit(self) -> list[tuple]:
         return self.execute(AUDIT_SQL, (self.arm,))
+
+
+def ledger_markdown(led: Ledger) -> str:
+    """A SQL-derived summary for Meko's knowledge base. Diagnosed causes only (never the scoring labels)."""
+    rows = led.execute("""SELECT incident_id, service, COALESCE(cause_type, 'other'), status, minutes_to_mitigate,
+                                 model_tokens_in, known_pattern, approved_by
+                          FROM it_incidents WHERE arm = ? ORDER BY incident_id""", (led.arm,))
+    by: dict[str, list] = {}
+    for r in rows:
+        by.setdefault(r[2], []).append(r)
+    lines = ["# Incident ledger", "",
+             f"Generated from the SQL incident ledger ({led.kind}) after every incident. One section per diagnosed cause.", ""]
+    for cause, rs in sorted(by.items()):
+        reused = [r for r in rs if r[6]]
+        mins = sum(r[4] for r in rs) / len(rs)
+        lines += [f"## Cause {cause}: {len(rs)} incident{'s' if len(rs) != 1 else ''}", "",
+                  f"Incidents: {', '.join(f'{r[0]} ({r[1]})' for r in rs)}. Mean illustrative minutes to mitigate: {mins:.0f}. "
+                  f"An approved lesson was reused in {len(reused)} of {len(rs)}"
+                  + (f" ({', '.join(r[0] for r in reused)})" if reused else "") + ".", ""]
+        for r in rs:
+            lines.append(f"- {r[0]} {r[1]}: {r[3]}, {r[4]} illustrative minutes, {r[5]:,} model input tokens, "
+                         f"lesson reused: {r[6] or 'none'}, approved by: {r[7] or 'nobody (escalated)'}.")
+        lines.append("")
+    return "\n".join(lines)

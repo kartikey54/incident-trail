@@ -1,0 +1,26 @@
+{
+  "id": "INC-106",
+  "title": "shipping-api 5xx, connection pool timeouts",
+  "service": "shipping-api",
+  "opened_at": "2027-01-08T15:02:00Z",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "shipping-api", "value": "12.1%", "threshold": "2%", "fired_at": "2027-01-08T15:00:30Z", "severity": "page"},
+    {"name": "node_disk_used_percent", "node": "log-shipper-2", "value": "86%", "threshold": "85%", "fired_at": "2027-01-08T14:40:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "shipping-api", "version": "v4.2.0", "previous": "v4.1.9", "at": "2027-01-06T11:00:00Z", "by": "ci",
+     "config_diff": {"LABEL_PRINTER_V2": ["false", "true"]}}
+  ],
+  "config_changes": [
+    {"service": "shipping-api", "at": "2027-01-08T14:49:00Z", "by": "jdoe (kubectl)", "change_id": "chg-5521",
+     "command": "kubectl set env deploy/shipping-api DB_POOL_MAX=4", "diff": {"DB_POOL_MAX": ["40", "4"]}}
+  ],
+  "logs": [
+    "2027-01-08T14:59:41Z ERROR shipping-api pool: timeout acquiring connection from pool (waited 5000ms, active=4, max=4)",
+    "2027-01-08T14:59:41Z ERROR shipping-api POST /v1/labels 503 upstream=db reason=pool_timeout",
+    "2027-01-08T14:59:47Z ERROR shipping-api pool: timeout acquiring connection from pool (waited 5000ms, active=4, max=4)"
+  ],
+  "metrics_text": "# scraped 2027-01-08T15:01:00Z\nhttp_5xx_percent{service=\"shipping-api\"} 12.1\ndb_pool_active_connections{service=\"shipping-api\"} 4\ndb_pool_max_connections{service=\"shipping-api\"} 4\ndb_pool_wait_seconds{service=\"shipping-api\",quantile=\"0.99\"} 5.0\npg_cpu_percent{cluster=\"shipping-db\"} 19\npg_locks_waiting{cluster=\"shipping-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.2, "pool_wait_p99_ms": 10, "pool_active": 14, "pool_max": 40},
+  "truth": {"cause_type": "pool_lowered_outside_deploy", "note": "ground truth for scoring only; never shown to the agents"}
+}

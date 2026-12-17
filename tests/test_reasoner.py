@@ -2,15 +2,16 @@ import json
 import unittest
 from pathlib import Path
 
-from incident_trail.agents import HASHED_META, _covers, turn_hash
-from incident_trail.reasoner import RuleReasoner, build_prompt, detect_signals, signature_of
+from incident_trail.agents import EVIDENCE_KEYS, HASHED_META, SEQUENCE, _covers, deref, turn_hash
+from incident_trail.reasoner import (RuleReasoner, build_prompt, detect_signals, parse_db_activity, parse_metrics_text,
+                                     signature_of)
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "incidents"
 
 
 def payload(inc_id):
     inc = json.loads((DATA / f"{inc_id}.json").read_text())
-    ev = {k: inc[k] for k in ("service", "opened_at", "alerts", "deploys", "logs", "metrics")}
+    ev = {k: inc[k] for k in EVIDENCE_KEYS if k in inc}
     sig = detect_signals(ev)
     return dict(ev, signals=sig["signals"], facts=sig["facts"])
 
@@ -28,6 +29,30 @@ class SignalsTest(unittest.TestCase):
         self.assertIn("pool_timeouts_in_logs", look_alike)  # same symptom...
         self.assertNotIn("pool_lowered_by_deploy", look_alike)  # ...different cause
         self.assertIn("long_running_query", look_alike)
+
+    def test_new_incidents_from_raw_evidence(self):
+        self.assertIn("pool_lowered_by_deploy", payload("INC-105")["signals"])  # Go pgxpool, Prometheus text only
+        self.assertIn("pool_saturated", payload("INC-105")["signals"])
+        drift = payload("INC-106")["signals"]
+        self.assertIn("pool_lowered_outside_deploy", drift)  # a kubectl change, not a deploy
+        self.assertIn("no_recent_deploy", drift)
+        self.assertNotIn("pool_lowered_by_deploy", drift)
+        self.assertIn("long_running_query", payload("INC-107")["signals"])  # from a pg_stat_activity table
+        leak = payload("INC-108")["signals"]
+        self.assertIn("connection_leak_suspected", leak)
+        self.assertNotIn("pool_lowered_by_deploy", leak)
+
+    def test_raw_parsers(self):
+        m = parse_metrics_text('x_pool_acquired_conns{a="b"} 3\nx_pool_max_conns 3\npg_cpu_percent 12\n'
+                               'x_acquire_duration_seconds{quantile="0.99"} 2.0\n# comment\n')
+        self.assertEqual((m["pool_active"], m["pool_max"], m["db_cpu_percent"], m["pool_wait_p99_ms"]), (3, 3, 12, 2000))
+        q = parse_db_activity(" pid | application_name | state | runtime_s | query\n---\n 7 | job | active | 900 | DELETE\n")
+        self.assertEqual((q["pid"], q["app"], q["runtime_s"]), (7, "job", 900))
+
+    def test_truth_labels_never_reach_the_agents(self):
+        self.assertNotIn("truth", EVIDENCE_KEYS)
+        for inc in SEQUENCE:
+            self.assertNotIn("truth", payload(inc))
 
     def test_signature_parsing(self):
         self.assertEqual(signature_of("x. Signature: a_b + c."), ["a_b", "c"])
@@ -94,6 +119,50 @@ class RuleReasonerTest(unittest.TestCase):
     def test_prompt_cites_context_ids(self):
         prompt = build_prompt("diagnose", {"a": 1}, [{"ref": "K1", "kind": "runbook", "text": "hello"}])
         self.assertIn("[K1] (runbook) hello", prompt)
+
+
+class LessonScoringTest(unittest.TestCase):
+    """The whole sequence with the rule engine, no Meko: every lesson check against the ground truth."""
+
+    def test_no_wrong_and_no_missed_reuse(self):
+        r, lessons, wrong, missed, right = RuleReasoner(), [], 0, 0, 0
+        for inc in SEQUENCE:
+            p = payload(inc)
+            truth = json.loads((DATA / f"{inc}.json").read_text())["truth"]["cause_type"]
+            ctx = [dict(text=t, kind="learning", ref=f"K{i}") for i, (t, _) in enumerate(lessons)]
+            checks = r.run("match_lessons", p, ctx)[0]["checks"] if ctx else []
+            for c, (_, cause) in zip(checks, lessons):
+                should = cause == truth
+                wrong += c["match"] and not should
+                missed += should and not c["match"]
+                right += c["match"] == should
+            if not any(c["match"] for c in checks):  # first of its kind: its lesson joins the team's memory
+                diag = r.run("diagnose", p, [])[0]
+                self.assertEqual(diag["cause_type"], truth, inc)
+                pm = r.run("postmortem", {"id": inc, "title": "t", "service": p["service"], "hypothesis": diag["hypothesis"],
+                                          "cause_type": diag["cause_type"], "fix": "f", "facts": p["facts"],
+                                          "signature": p["signals"]}, [])[0]
+                lessons.append((pm["learnings"][0] + " Signature: " + " + ".join(p["signals"]) + ".", truth))
+        self.assertEqual((wrong, missed), (0, 0))
+        self.assertGreaterEqual(right, 10)
+        self.assertEqual(len(lessons), 4)  # pool cut by deploy, runaway query, pool cut by hand, connection leak
+
+    def test_plans_for_new_causes(self):
+        for inc, cmd in (("INC-106", "configctl revert shipping-api chg-5521"), ("INC-108", "deployctl rollback catalog-api --to v7.3.5")):
+            p = payload(inc)
+            diag = self.run_diag(p)
+            res, _ = RuleReasoner().run("plan", {"service": p["service"], "hypothesis": diag["hypothesis"],
+                                                 "cause_type": diag["cause_type"], "deploys": p["deploys"],
+                                                 "facts": p["facts"]}, [])
+            self.assertEqual(next(o for o in res["options"] if o["chosen"])["command"], cmd)
+
+    @staticmethod
+    def run_diag(p):
+        return RuleReasoner().run("diagnose", p, [])[0]
+
+    def test_model_refs_become_meko_ids(self):
+        self.assertEqual(deref("L2 needs high CPU; see [K1]", {"L2": "learning:abcdef123456", "K1": "kb:99887766aa"}),
+                         "learning:abcdef12 needs high CPU; see kb:99887766")
 
 
 class TraceTest(unittest.TestCase):

@@ -22,5 +22,6 @@
   "metrics": {"db_cpu_percent": 94, "db_lock_waits": 37, "pool_wait_p99_ms": 5000, "pool_active": 30, "pool_max": 30, "origin_5xx_percent": 9.2,
               "top_query": {"pid": 48121, "app": "nightly-reconcile", "runtime_s": 1260, "state": "active",
                             "query": "UPDATE orders SET reconciled = true WHERE created_at < now() - interval '1 day'"}},
-  "after_fix": {"origin_5xx_percent": 0.3, "pool_wait_p99_ms": 21, "pool_active": 9, "pool_max": 30, "db_cpu_percent": 31}
+  "after_fix": {"origin_5xx_percent": 0.3, "pool_wait_p99_ms": 21, "pool_active": 9, "pool_max": 30, "db_cpu_percent": 31},
+  "truth": {"cause_type": "runaway_query", "note": "ground truth for scoring only; never shown to the agents"}
 }

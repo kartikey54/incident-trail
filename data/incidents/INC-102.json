@@ -17,5 +17,6 @@
     "2026-12-09T09:38:20Z ERROR payments-api HikariPool-1 - Connection is not available, request timed out after 30000ms (total=4, active=4, idle=0, waiting=121)"
   ],
   "metrics": {"db_cpu_percent": 34, "db_lock_waits": 0, "pool_wait_p99_ms": 29000, "pool_active": 4, "pool_max": 4, "origin_5xx_percent": 11.7},
-  "after_fix": {"origin_5xx_percent": 0.1, "pool_wait_p99_ms": 9, "pool_active": 12, "pool_max": 40}
+  "after_fix": {"origin_5xx_percent": 0.1, "pool_wait_p99_ms": 9, "pool_active": 12, "pool_max": 40},
+  "truth": {"cause_type": "pool_lowered_by_deploy", "note": "ground truth for scoring only; never shown to the agents"}
 }

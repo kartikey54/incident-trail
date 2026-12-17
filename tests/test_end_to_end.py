@@ -11,7 +11,7 @@ from incident_trail import agents
 from incident_trail.agents import Workspace, review_learnings, run_incident
 from incident_trail.meko import Meko, MekoError
 from incident_trail.reasoner import RuleReasoner
-from incident_trail.replay import explain, load_trail, verify_chain, verify_evidence
+from incident_trail.replay import explain, load_trail, track_records, verify_chain, verify_evidence
 
 
 def meko_or_none():
@@ -58,6 +58,33 @@ class EndToEndTest(unittest.TestCase):
         self.assertGreaterEqual(third.lessons_rejected, 1)
         self.assertTrue(all(not c["match"] for c in match["lesson_checks"]))  # ...and the trace says why
         self.assertTrue(any("db_healthy" in c["reason"] for c in match["lesson_checks"]))
+
+    def test_track_record_history_and_ledger_in_meko(self):
+        agents.DATAPACK_NAME = "incident-trail-test-history"
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            ws = Workspace(home=Path(d))
+            ws.reset()
+            ws.seed()
+            approve = lambda action: (True, "test")
+            run_incident(ws, "INC-101", RuleReasoner(), approve)
+            review_learnings(ws, "INC-101", True, "test")
+            run_incident(ws, "INC-102", RuleReasoner(), approve)
+            run_incident(ws, "INC-103", RuleReasoner(), approve)
+            turns = load_trail(ws, "INC-103")
+            history = track_records(ws, turns)
+            scores = ws.ledger.lesson_scores()
+            conv = ws.boot_conversation()
+            found = ws.meko.call("context_search", agent_id="auditor", datapack_id=ws.datapack_id, conversation_id=conv,
+                                 query="incident ledger: how many incidents per cause", limit=8)
+            ws.reset()
+        pool = next(v for v in history.values() if len(v) == 2)  # the pattern lesson: checked on INC-102 and INC-103
+        self.assertEqual([v["action"] for v in pool], ["ADD", "UPDATE"])
+        self.assertIn("INC-102 (payments-api) held", pool[0]["new_value"])
+        self.assertIn("INC-103 (orders-api) did not fit, lacks", pool[1]["new_value"])
+        self.assertEqual((scores["wrong_accepts"], scores["missed_accepts"]), (0, 0))
+        self.assertEqual(scores["correct_accepts"], 1)
+        kb = [k["chunk_text"] for k in (found.get("results") or {}).get("knowledge_base") or []]
+        self.assertTrue(any(t.startswith("Document: incident-ledger") for t in kb))  # SQL ledger blended into Meko
 
     def test_tampering_breaks_the_chain(self):
         agents.DATAPACK_NAME = "incident-trail-test-tamper"

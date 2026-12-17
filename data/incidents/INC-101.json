@@ -20,5 +20,6 @@
     "2026-12-02T14:09:02Z INFO  checkout-api GET /healthz 200"
   ],
   "metrics": {"db_cpu_percent": 21, "db_lock_waits": 0, "pool_wait_p99_ms": 4800, "pool_active": 5, "pool_max": 5, "origin_5xx_percent": 18.4},
-  "after_fix": {"origin_5xx_percent": 0.2, "pool_wait_p99_ms": 12, "pool_active": 17, "pool_max": 50}
+  "after_fix": {"origin_5xx_percent": 0.2, "pool_wait_p99_ms": 12, "pool_active": 17, "pool_max": 50},
+  "truth": {"cause_type": "pool_lowered_by_deploy", "note": "ground truth for scoring only; never shown to the agents"}
 }
