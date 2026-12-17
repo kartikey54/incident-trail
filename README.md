@@ -6,6 +6,8 @@
 
 **In 20 seconds:** three AI SRE agents (triage, remediation, postmortem) share memory in Meko. When an alert looks like an old one, they reuse the team's approved lesson only if the evidence fits, and write down why. Every decision is a Meko conversation turn that an auditor can replay and explain in one command. Teams share approved lessons through a Meko project, and the incident ledger runs on YugabyteDB.
 
+![Same error, different cause: the lesson is accepted on the repeat and rejected on the look-alike](docs/hero.png)
+
 | **12 / 12** | **0** | **-32%** | **2 teams** |
 |---|---|---|---|
 | repeats reused the right lesson (4 repeats x 3 Claude runs) | wrong lessons accepted: every look-alike was rejected in writing | model input tokens on repeats vs a fair control (all eight: -11%; look-alikes cost +8 to +24%) | share lessons through one Meko project; the other team's checks flow back into the owner's lesson history |
@@ -13,8 +15,6 @@
 Scope: 8 synthetic incidents with a hidden ground-truth cause; remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
 
 Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/#video) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
-
-![Same error, different cause: the lesson is accepted on the repeat and rejected on the look-alike](docs/hero.png)
 
 ---
 

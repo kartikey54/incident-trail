@@ -15,10 +15,11 @@ th{color:#9aa4b2;font-weight:500} .good{color:#86efac} .bad{color:#fca5a5}
 <h1>IncidentTrail</h1>
 <p class=lede>Three AI SRE agents share memory in Meko. When an alert looks like an old one, they reuse the approved lesson only if the evidence fits, and write down why. Can you explain why the agent rolled back production, in under two minutes? Here you can. Every decision is traced with its evidence and human sign-off. Approved lessons become team knowledge, and each one is checked against the evidence, with its track record, before it is reused.</p>
 <img src="hero.png" alt="Same error, different cause: lesson accepted on the repeat, rejected on the look-alike">
-<h2 id=video>Demo video</h2>
-<video controls preload=metadata poster="hero.png" style="width:100%;border-radius:10px;margin:0 0 28px" src="https://github.com/kartikey54/incident-trail/releases/download/v3.0/incident-trail-demo-v3.mp4"></video>
 <h2>Eight incidents, 3 runs, Claude Sonnet 5.5</h2>
 <div class=nums><div><b class=good>12 / 12</b><span>repeats reused the right lesson</span></div><div><b class=bad>0</b><span>wrong lessons accepted on look-alikes</span></div><div><b class=good>-32%</b><span>model input tokens on repeats vs control</span></div></div>
+<h2 id=video>Demo video</h2>
+<video controls preload=metadata poster="hero.png" style="width:100%;border-radius:10px;margin:0 0 28px" src="https://github.com/kartikey54/incident-trail/releases/download/v3.0/incident-trail-demo-v3.mp4"></video>
+<h2>Per incident (mean of 3 Claude runs)</h2>
 <table><tr><th>Incident</th><th>Model input tokens, with lessons / control (mean)</th><th>Outcome</th></tr>
 <tr><td>INC-101 first: deploy lowered DB_POOL_MAX</td><td class=good>7,538 / 7,788 (-3%)</td><td class=>correctly not reused</td></tr>
 <tr><td>INC-102 repeat: Hikari config key</td><td class=good>6,400 / 8,395 (-24%)</td><td class=good>correct reuse</td></tr>
