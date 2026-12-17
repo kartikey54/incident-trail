@@ -405,9 +405,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("extract").add_argument("incident")
     b = sub.add_parser("benchmark"); b.add_argument("--approver", default="on-call engineer")
     b.add_argument("--runs", type=int, default=1, help="repeat the whole A/B this many times")
-    b.add_argument("--out", default="docs", help="folder for benchmark-<reasoner>.json")
+    b.add_argument("--out", default=".incident-trail", help="folder for benchmark-<reasoner>.json (the recorded ones are in docs/)")
     sh = sub.add_parser("share"); sh.add_argument("--approver", default="on-call engineer")
-    sh.add_argument("--out", default="docs", help="folder for share-<reasoner>.json")
+    sh.add_argument("--out", default=".incident-trail", help="folder for share-<reasoner>.json (the recorded ones are in docs/)")
     a = ap.parse_args(argv)
 
     try:

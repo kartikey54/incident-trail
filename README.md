@@ -106,6 +106,8 @@ Incident outcomes over all 3 runs: correct reuse: INC-102, INC-104, INC-105, INC
 | **Repeats** (102, 104, 105, 107) | | **28,970** | 42,876 | **-32%** | |
 | All eight | | 75,359 (74,979-75,873) | 84,231 (83,477-85,151) | -11% | |
 
+Model fallbacks: in 2 of the 3 runs, one Claude reply on INC-106 (with lessons) was not usable JSON, so the rule reasoner answered that one step; the trace marks it ("model reply was not usable JSON; used rules"). All other steps in all runs were Claude's.
+
 The look-alikes are the point. On INC-106 a person lowered the pool by hand with `kubectl`, two days after the last deploy. The pool lesson comes back on the first search; triage checks it, sees no recent deploy and a hand-made config change, and rejects it in writing. The fix is to undo that hand change, not to roll back a deploy that had nothing to do with it.
 
 Raw results: [docs/benchmark-claude.json](docs/benchmark-claude.json) (every run, every incident). The rule engine gives the same lesson decisions on every run: [docs/benchmark-rules.json](docs/benchmark-rules.json). The samples on this page (explain, SQL, lesson, ask) come from one recorded Claude demo run: [docs/demo-claude.txt](docs/demo-claude.txt).
@@ -331,7 +333,7 @@ If you stop Meko and start it again, start it from its real path: `"$(readlink -
 ```sh
 export ANTHROPIC_API_KEY=...                 # optional: ANTHROPIC_BASE_URL for a proxy, INCIDENT_TRAIL_MODEL
 python3 -m incident_trail --model claude demo                  # about 3 minutes
-python3 -m incident_trail --model claude benchmark --runs 3    # writes docs/benchmark-claude.json
+python3 -m incident_trail --model claude benchmark --runs 3 --out docs   # rewrites docs/benchmark-claude.json
 ```
 
 **With YugabyteDB (or Postgres):**
