@@ -1,0 +1,60 @@
+{
+ "id": "PUB-201",
+ "title": "Site degraded after a 43 s network partition; MySQL writes failed over to the other data center",
+ "service": "github-mysql",
+ "opened_at": "2018-10-21T22:54:00Z",
+ "source": {
+  "org": "GitHub",
+  "title": "October 21 post-incident analysis",
+  "published": "2018-10-30",
+  "url": "https://github.blog/news-insights/company-news/oct21-post-incident-analysis/"
+ },
+ "replay_notes": "Replayed from a published postmortem. Times, numbers and quoted text come from the post at source.url; the JSON layout (alert names, metric names, log prefixes) is ours. Lines starting '[post]' paraphrase the published timeline; nothing here is from any private system.",
+ "alerts": [
+  {
+   "name": "internal_monitoring_faults",
+   "service": "github-mysql",
+   "value": "numerous faults",
+   "fired_at": "2018-10-21T22:54:00Z",
+   "severity": "page"
+  },
+  {
+   "name": "mysql_topology_unexpected",
+   "service": "github-mysql",
+   "value": "numerous clusters",
+   "fired_at": "2018-10-21T23:02:00Z",
+   "severity": "warn"
+  }
+ ],
+ "deploys": [],
+ "config_changes": [
+  {
+   "change_id": "maintenance",
+   "at": "2018-10-21T22:52:00Z",
+   "by": "network maintenance",
+   "diff": {
+    "optical_equipment_100g": [
+     "failing",
+     "replaced"
+    ]
+   }
+  }
+ ],
+ "logs": [
+  "2018-10-21T22:52:00Z [post] routine maintenance to replace failing 100G optical equipment cut connectivity between the network hub and the primary data center; restored in 43 seconds",
+  "2018-10-21T22:52:00Z [post] Orchestrator began leadership deselection (Raft); nodes in the other data center and public cloud formed a quorum and failed clusters over to the other data center",
+  "2018-10-21T23:02:00Z [post] topologies for numerous database clusters were in an unexpected state",
+  "2018-10-21T23:07:00Z [post] responders locked the internal deployment tooling to stop further changes",
+  "2018-10-21T23:19:00Z [post] paused webhook delivery and Pages builds to protect data already received"
+ ],
+ "metrics_text": "# from the post: writes now crossed a cross-country link to the failed-over primaries\n",
+ "after_fix": {
+  "origin_5xx_percent": 0.0,
+  "note": "the post reports green status at 2018-10-22T23:03Z after restore from backups and resync (24 h 11 min); the number feeds only the simulated verify step"
+ },
+ "published_fix": "Did not fail straight back (writes existed on both sides). Restored from backups, resynced replicas in both sites, failed over to the original topology, then drained the queued jobs.",
+ "truth": {
+  "cause_type": "other",
+  "note": "ground truth for scoring only; never shown to the agents. Network partition + automated cross-site database failover."
+ }
+}

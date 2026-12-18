@@ -58,9 +58,10 @@ def say(who: str, text: str) -> None:
 
 
 def incident_dirs() -> list[Path]:
-    """Bundled incidents, the held-out set, the disk-full family, then your own folders (INCIDENT_TRAIL_INCIDENTS, ':'-separated)."""
+    """Bundled incidents, the held-out set, the disk-full family, public postmortem replays, then your own folders
+    (INCIDENT_TRAIL_INCIDENTS, ':'-separated)."""
     extra = [Path(d).expanduser() for d in os.environ.get("INCIDENT_TRAIL_INCIDENTS", "").split(os.pathsep) if d]
-    return [DATA / "incidents", DATA / "held-out", DATA / "beyond-pools", *extra]
+    return [DATA / "incidents", DATA / "held-out", DATA / "beyond-pools", DATA / "public-postmortems", *extra]
 
 
 def load_incident(incident_id: str) -> dict:

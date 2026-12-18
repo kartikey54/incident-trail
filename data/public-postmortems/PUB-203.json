@@ -1,0 +1,60 @@
+{
+ "id": "PUB-203",
+ "title": "HTTP 5xx across the network; proxy panics after a bot-management feature file doubled in size",
+ "service": "core-proxy",
+ "opened_at": "2025-11-18T11:28:00Z",
+ "source": {
+  "org": "Cloudflare",
+  "title": "Cloudflare outage on November 18, 2025",
+  "published": "2025-11-18",
+  "url": "https://blog.cloudflare.com/18-november-2025-outage/"
+ },
+ "replay_notes": "Replayed from a published postmortem. Times, numbers and quoted text come from the post at source.url; the JSON layout (alert names, metric names, log prefixes) is ours. Lines starting '[post]' paraphrase the published timeline; nothing here is from any private system.",
+ "alerts": [
+  {
+   "name": "http_5xx_rate",
+   "service": "core-proxy",
+   "value": "far above baseline",
+   "fired_at": "2025-11-18T11:28:00Z",
+   "severity": "page"
+  },
+  {
+   "name": "workers_kv_errors",
+   "service": "workers-kv",
+   "value": "elevated",
+   "fired_at": "2025-11-18T11:32:00Z",
+   "severity": "warn"
+  }
+ ],
+ "deploys": [
+  {
+   "service": "analytics-db",
+   "version": "database access control change",
+   "previous": "before the change",
+   "at": "2025-11-18T11:05:00Z",
+   "by": "gradual cluster rollout",
+   "config_diff": {
+    "bot_management_feature_file": [
+     "~60 features",
+     "duplicate rows, file doubled in size (over the 200-feature limit)"
+    ]
+   }
+  }
+ ],
+ "logs": [
+  "2025-11-18T11:28:00Z ERROR core-proxy thread fl2_worker_thread panicked: called Result::unwrap() on an Err value",
+  "2025-11-18T11:28:00Z ERROR core-proxy thread fl2_worker_thread panicked: called Result::unwrap() on an Err value",
+  "2025-11-18T11:30:00Z [post] errors fluctuate: the feature file is regenerated every five minutes and is bad only when the query runs on an updated part of the database cluster",
+  "2025-11-18T11:32:00Z [post] the team investigates elevated traffic and errors in Workers KV; a large DDoS is suspected at first"
+ ],
+ "metrics_text": "# from the post: feature limit 200, normal use about 60\nbot_feature_file_features_limit 200\n",
+ "after_fix": {
+  "origin_5xx_percent": 0.0,
+  "note": "the post: core traffic largely normal by 14:30, all systems normal at 17:06; the number feeds only the simulated verify step"
+ },
+ "published_fix": "Stop generating and propagating the bad feature file, insert a known good file into the distribution queue, force a restart of the core proxy.",
+ "truth": {
+  "cause_type": "other",
+  "note": "ground truth for scoring only; never shown to the agents. A bad generated config file was pushed globally."
+ }
+}

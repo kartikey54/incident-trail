@@ -16,6 +16,8 @@
   python3 -m incident_trail scores                 were the lesson checks right? (SQL over the ledger)
   python3 -m incident_trail extract INC-103        run Meko's own memory extractor and list its lesson candidates
   python3 -m incident_trail share                  two teams, two datapacks, one Meko project: team B reuses team A's lesson
+  python3 -m incident_trail ingest alert.json [--logs f] [--metrics f] [--run --yes]
+                                                   Alertmanager webhook payload -> incident file (and run it)
   python3 -m incident_trail reset
 """
 
@@ -33,6 +35,7 @@ import time
 from pathlib import Path
 
 from .agents import SEQUENCE, SetupError, Workspace, extracted_candidates, paint, review_learnings, run_incident, say
+from .ingest import IngestError, ingest_file
 from .ledger import AUDIT_SQL, Ledger
 from .meko import Meko, MekoError
 from .reasoner import make_reasoner
@@ -408,10 +411,22 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--out", default=".incident-trail", help="folder for benchmark-<reasoner>.json (the recorded ones are in docs/)")
     sh = sub.add_parser("share"); sh.add_argument("--approver", default="on-call engineer")
     sh.add_argument("--out", default=".incident-trail", help="folder for share-<reasoner>.json (the recorded ones are in docs/)")
+    ig = sub.add_parser("ingest", help="turn an Alertmanager webhook payload (file or -) into an incident file")
+    ig.add_argument("payload"); ig.add_argument("--id"); ig.add_argument("--service")
+    ig.add_argument("--logs", help="text file of log lines around the page (Alertmanager does not carry logs)")
+    ig.add_argument("--metrics", help="a Prometheus text scrape to attach")
+    ig.add_argument("--deploys", help="JSON list of recent deploys, same shape as the bundled incidents")
+    ig.add_argument("--out", help="folder for the incident file (default: first INCIDENT_TRAIL_INCIDENTS folder, "
+                                  "else .incident-trail/incoming)")
+    ig.add_argument("--run", action="store_true", help="run the three agents on it right away")
+    ig.add_argument("--yes", action="store_true"); ig.add_argument("--approver", default="on-call engineer")
     a = ap.parse_args(argv)
 
     try:
         _dispatch(a)
+    except IngestError as exc:
+        print(paint(f"\nIncidentTrail ingest refused the payload: {exc}", "bad"), file=sys.stderr)
+        raise SystemExit(2)
     except (SetupError, MekoError, RuntimeError) as exc:
         print(paint(f"\nIncidentTrail stopped: {exc}", "bad"), file=sys.stderr)
         if isinstance(exc, MekoError):
@@ -419,7 +434,29 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(2)
 
 
+def ingest(a) -> str:
+    extra = [d for d in os.environ.get("INCIDENT_TRAIL_INCIDENTS", "").split(os.pathsep) if d]
+    out = Path(a.out or (extra[0] if extra else Path(os.environ.get("INCIDENT_TRAIL_HOME", ".incident-trail")) / "incoming")).expanduser()
+    deploys = json.loads(Path(a.deploys).read_text()) if a.deploys else None
+    dest = ingest_file(a.payload, out, incident_id=a.id, service=a.service, deploys=deploys,
+                       logs=Path(a.logs).read_text().splitlines() if a.logs else None,
+                       metrics_text=Path(a.metrics).read_text() if a.metrics else None)
+    inc = json.loads(dest.read_text())
+    say("meko", f"wrote {dest}: {inc['id']} on {inc['service']}, {len(inc['alerts'])} firing alert(s), "
+                f"{len(inc['logs'])} log line(s), opened {inc['opened_at']}")
+    if str(out) not in os.environ.get("INCIDENT_TRAIL_INCIDENTS", "").split(os.pathsep):
+        os.environ["INCIDENT_TRAIL_INCIDENTS"] = os.pathsep.join([*extra, str(out)])
+        if not a.run:
+            say("meko", f"to run it later: INCIDENT_TRAIL_INCIDENTS={out} python3 -m incident_trail run {inc['id']}")
+    return inc["id"]
+
+
 def _dispatch(a) -> None:
+    if a.cmd == "ingest":
+        inc_id = ingest(a)
+        if not a.run:
+            return
+        a = argparse.Namespace(**{**vars(a), "cmd": "run", "incident": inc_id, "resume": False})
     if a.cmd == "doctor":
         doctor()
         return

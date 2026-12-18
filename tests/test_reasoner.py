@@ -248,3 +248,23 @@ class BeyondPoolsTest(unittest.TestCase):
         # the disk lesson never fires on a pool incident, and the pool lesson never fires here
         self.assertFalse(self.r.run("match_lessons", payload("INC-101"), [lesson])[0]["checks"][0]["match"])
         self.assertFalse(self.r.run("match_lessons", repeat, [POOL_LESSON])[0]["checks"][0]["match"])
+
+
+class PublicPostmortemTest(unittest.TestCase):
+    """PUB-201..203 replay published postmortems (GitHub 2018-10-21, Cloudflare 2019-07-02 and 2025-11-18).
+    None is a pool or disk incident: no team lesson may fire, and the rule engine must escalate, not guess."""
+
+    def test_no_lesson_fires_and_the_rule_engine_escalates(self):
+        r, folder = RuleReasoner(), DATA.parent / "public-postmortems"
+        disk = {"ref": "D1", "kind": "learning", "text": "Pattern: volume full. "
+                "Signature: disk_full_in_logs + no_recent_deploy + volume_nearly_full."}
+        for f in sorted(folder.glob("PUB-*.json")):
+            inc = json.loads(f.read_text())
+            self.assertTrue(inc["source"]["url"].startswith("https://"), f.name)
+            ev = {k: inc[k] for k in EVIDENCE_KEYS if k in inc}
+            self.assertNotIn("source", ev)  # the agents never see which company or post it came from
+            sig = detect_signals(ev)
+            p = dict(ev, signals=sig["signals"], facts=sig["facts"])
+            checks = r.run("match_lessons", p, [POOL_LESSON, disk])[0]["checks"]
+            self.assertFalse(any(c["match"] for c in checks), f.name)
+            self.assertEqual(r.run("diagnose", p, [])[0]["cause_type"], "unknown", f.name)

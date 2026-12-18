@@ -12,11 +12,11 @@
 |---|---|---|---|
 | repeats reused the right lesson (4 repeats x 3 Claude runs) | wrong lessons accepted: every look-alike was rejected in writing | model input tokens on repeats vs a fair control (all eight: -11%; look-alikes cost +8 to +24%) | share lessons through one Meko project; the other team's checks flow back into the owner's lesson history |
 
-Scope: 8 synthetic incidents with a hidden ground-truth cause, plus 2 held-out incidents and a second failure family ([below](#beyond-the-eight-held-out-incidents-and-a-second-failure-family)); remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
+Scope: 8 synthetic incidents with a hidden ground-truth cause, plus 2 held-out incidents and a second failure family ([below](#beyond-the-eight-held-out-incidents-and-a-second-failure-family)), and **3 real public postmortems replayed as incidents** ([below](#three-real-public-postmortems-replayed)); live alerts come in through an Alertmanager webhook (`ingest`). Remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
 
 Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/#video) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
 
-**Jump to:** [Meko parts](#how-each-part-of-meko-is-used) · [Explain a decision](#can-you-explain-why-the-agent-rolled-back-production-in-under-two-minutes) · [Results](#results) · [Held-out and a second failure family](#beyond-the-eight-held-out-incidents-and-a-second-failure-family) · [Shared memory across teams](#shared-memory-across-teams-through-a-meko-project) · [YugabyteDB](#built-on-yugabytedb-blended-into-meko) · [Quick start](#quick-start) · [Use it on your own incidents](#use-it-on-your-own-incidents) · [Honest notes](#honest-notes)
+**Jump to:** [Meko parts](#how-each-part-of-meko-is-used) · [Explain a decision](#can-you-explain-why-the-agent-rolled-back-production-in-under-two-minutes) · [Results](#results) · [Held-out and a second failure family](#beyond-the-eight-held-out-incidents-and-a-second-failure-family) · [Real public postmortems](#three-real-public-postmortems-replayed) · [Shared memory across teams](#shared-memory-across-teams-through-a-meko-project) · [YugabyteDB](#built-on-yugabytedb-blended-into-meko) · [Quick start](#quick-start) · [Use it on your own incidents](#use-it-on-your-own-incidents) (Alertmanager `ingest`) · [Honest notes](#honest-notes)
 
 ## How each part of Meko is used
 
@@ -158,6 +158,25 @@ Lesson scores over all twelve: 31 checks, **0 wrong accepts, 0 missed**. Diagnos
 - INC-112: diagnosed and fixed correctly, but the disk lesson, promoted seconds earlier, did not come back from `context_search`, so it was investigated from scratch. That is one **missed** reuse (no wrong one), and the price was the full investigation (12,724 input tokens, as on INC-111).
 
 Claude scores over all twelve: 25 lesson checks, **0 wrong accepts, 1 missed**; diagnosis 12 of 12. Four incidents is still a small set.
+
+## Three real public postmortems, replayed
+
+Everything above is synthetic. To see what IncidentTrail does with incidents it was not written for, three well-known published postmortems are replayed as incident files in `data/public-postmortems/`. Times, numbers and quoted error text come from each post; only the JSON layout (alert and metric names, log prefixes) is ours, and lines marked `[post]` paraphrase the published timeline. Each file links its source. The agents never see the source, the company or the published fix (a test checks this); those fields are there for you.
+
+| Incident | Published postmortem | What happened (per the post) | Published fix |
+|---|---|---|---|
+| PUB-201 | GitHub, [October 21 post-incident analysis](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/) (2018) | 43 s network partition during optical-equipment maintenance; Orchestrator failed MySQL primaries over to the other data center; 24 h 11 min degraded | restore from backups, resync both sites, fail back, drain queued jobs |
+| PUB-202 | Cloudflare, [Details of the outage on July 2, 2019](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/) | a WAF rule with a backtracking regular expression, pushed globally at 13:42, drove edge CPU to nearly 100%; 502s everywhere | global WAF terminate at 14:07, rule rolled back, WAF re-enabled 14:52 |
+| PUB-203 | Cloudflare, [Outage on November 18, 2025](https://blog.cloudflare.com/18-november-2025-outage/) | a database permissions change made a generated bot-management feature file double past a 200-feature limit; the proxy panicked (`called Result::unwrap() on an Err value`) | stop the bad file, push a known-good one, restart the proxy |
+
+**Result (rule engine, local Meko, fresh datapack; a human approved the pool lesson from INC-101 and the disk lesson from INC-111 first)** ([docs/public-postmortems-rules.txt](docs/public-postmortems-rules.txt)):
+
+- **No wrong reuse.** On all three, both approved lessons were checked and **rejected in writing** (e.g. PUB-202: `lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs`), and each lesson's track record now says "did not fit on PUB-20x". Lesson scores: 7 checks, 0 wrong accepts, 0 missed.
+- **No made-up fix.** None of the three is a pool or disk failure, and no runbook covers them, so triage said "unknown" and remediation **escalated to a human** each time instead of rolling something back. That is the right action for a tool that only knows two families, but it is not a diagnosis: diagnosis is 0 of 3 here.
+- **What real data exposed.** The frozen detector reports `db_healthy` whenever no database metrics are present, so PUB-201, a database failover, shows "database healthy". It did not cause a wrong action (no lesson needs only that signal), but it is a detector gap that synthetic incidents hid. With `--model claude`, Claude reads the raw evidence itself and is not bound to these detectors; a Claude run of the three is not recorded yet.
+- **The lesson loop still works on them.** After each escalation the postmortem agent proposed a lesson with the incident's signature for a human to approve or reject, as for any other incident. Approving one for "global config push, CPU or 5xx everywhere, roll back the push" is exactly the reuse PUB-202 to PUB-203 would test.
+
+`PublicPostmortemTest` pins this (no lesson fires, the rule engine escalates, the source is hidden from the agents).
 
 ## Shared memory across teams, through a Meko project
 
@@ -404,7 +423,17 @@ python3 -m incident_trail demo && python3 -m incident_trail audit-sql
 
 ## Use it on your own incidents
 
-An incident is one JSON file. Put yours in a folder and point IncidentTrail at it; the bundled ones are the templates (`data/incidents/INC-105.json` uses raw Prometheus text, `INC-107.json` a `pg_stat_activity` table).
+**From Alertmanager.** Point a webhook receiver at a file (or pipe it), and `ingest` turns the payload into an incident: firing alerts only (resolved ones are dropped), the service from the `service`, `app`, `job` or `container` label, `severity: critical` as the page, the incident opened at the first page, alert descriptions as log lines. Alertmanager carries no logs, metrics or deploys, so attach them:
+
+```sh
+python3 -m incident_trail ingest data/alertmanager/example-webhook.json \
+    --logs around-the-page.log --metrics scrape.prom --deploys deploys.json --out ~/my-incidents
+python3 -m incident_trail ingest - --run --yes < payload.json      # read stdin, then run the three agents on it
+```
+
+A payload with no firing alerts, no `alerts` list or no service label is refused in one sentence. `IngestTest` covers the mapping, the refusals, evidence reaching the detectors, and the file being found by `run`.
+
+**By hand.** An incident is one JSON file. Put yours in a folder and point IncidentTrail at it; the bundled ones are the templates (`data/incidents/INC-105.json` uses raw Prometheus text, `INC-107.json` a `pg_stat_activity` table).
 
 ```json
 {
@@ -443,6 +472,7 @@ python3 -m incident_trail audit-sql                  # approvals joined to Meko 
 python3 -m incident_trail replay INC-106 --html audit.html
 python3 -m incident_trail explain INC-106 4          # why the pool lesson was rejected
 python3 -m incident_trail lesson <id>                # one lesson: text, track record history, checks, citations
+python3 -m incident_trail ingest alert.json --run     # Alertmanager webhook payload -> incident -> agents
 python3 -m incident_trail ask "how many incidents came from a pool cut in a deploy?"
 python3 -m incident_trail extract INC-103            # Meko's own extractor: lesson candidates for review
 python3 -m incident_trail benchmark --runs 3         # the A/B above
@@ -460,7 +490,7 @@ Say no at the approval prompt. The run stops and the rejection is recorded. `run
 python3 -m unittest discover -s tests -v
 ```
 
-31 tests. Unit tests cover signal detection on all eight incidents (including raw Prometheus text and a `pg_stat_activity` table), the two held-out incidents (repeat reused, look-alike rejected and escalated), the disk-full family (lesson learned once, reused on the repeat, never crossed with the pool lesson), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, reject-then-resume, and a team in the same Meko project reusing another team's lesson while a team outside it does not. They skip themselves when no Meko is running; CI runs them all.
+36 tests. Unit tests cover the Alertmanager `ingest` mapping and refusals, the three public postmortem replays (no lesson fires, the rule engine escalates, the source stays hidden),  signal detection on all eight incidents (including raw Prometheus text and a `pg_stat_activity` table), the two held-out incidents (repeat reused, look-alike rejected and escalated), the disk-full family (lesson learned once, reused on the repeat, never crossed with the pool lesson), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, reject-then-resume, and a team in the same Meko project reusing another team's lesson while a team outside it does not. They skip themselves when no Meko is running; CI runs them all.
 
 ## Project layout
 
@@ -471,12 +501,15 @@ incident_trail/
   reasoner.py   raw evidence -> named signals; Claude reasoner + rule reasoner, one prompt builder
   ledger.py     SQL ledger (YugabyteDB / Postgres / SQLite), lesson scores, the summary for Meko
   replay.py     replay, evidence check, hash chain, explain, ask, lesson, HTML audit report
-  __main__.py   CLI: doctor, demo, benchmark, report, scores, audit-sql, ...
+  ingest.py     Alertmanager webhook payload -> incident file
+  __main__.py   CLI: doctor, demo, benchmark, report, scores, audit-sql, ingest, ...
 data/
   runbooks/     9 synthetic runbooks
   incidents/    8 synthetic incidents (alerts, logs, deploys, config audit, metrics, db activity, truth label)
   held-out/     2 incidents written after the detectors were frozen (INC-109 repeat, INC-110 look-alike)
   beyond-pools/ 2 incidents of a second failure family, a full service volume (INC-111 first, INC-112 repeat)
+  public-postmortems/ 3 published postmortems replayed (GitHub 2018, Cloudflare 2019 and 2025), each with its source URL
+  alertmanager/ an example Alertmanager webhook payload for `ingest`
 docs/           audit reports, benchmark results, recorded demo, screenshots
 scripts/        ask-with-claude-code.sh
 .github/        CI: install Meko, doctor, demo, share, all tests; a second job runs the demo with the ledger on YugabyteDB
@@ -484,7 +517,7 @@ scripts/        ask-with-claude-code.sh
 
 ## Honest notes
 
-- **All data is synthetic** and nothing touches real infrastructure: "execute" is simulated and the after-fix metrics come from the incident file.
+- **Most data is synthetic.** 12 incidents are synthetic; 3 replay published postmortems from their public timelines (not raw production logs). Nothing touches real infrastructure: "execute" is simulated and the after-fix metrics come from the incident file.
 - **In Claude mode the model reads the raw evidence.** Claude names the signals from the logs, Prometheus text, config audit and `pg_stat_activity` itself; a small code detector runs beside it and the trace records both and any disagreement. Matching lessons, ruling out alerts, diagnosing, planning and writing lessons are Claude's answers. The rule engine is the offline fallback for CI; its detector knows the metric and log shapes used in these synthetic incidents, so its perfect score says little on its own; the held-out incidents (above) are the fairer test of it.
 - **The ground truth is ours.** Each incident file names its true cause for scoring. The agents never see it (a test checks this). Eight incidents is a small set: the scores show the mechanism works, not how often it would work in production.
 - **Minutes are illustrative.** They come from a fixed cost per step type (ruling out alerts 9 minutes, checking a lesson 1), so they show which steps ran, not a measurement. The measured numbers are model tokens, model calls and wall-clock seconds.

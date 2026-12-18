@@ -1,0 +1,60 @@
+{
+ "id": "PUB-202",
+ "title": "502s on every proxied domain after a WAF rule deploy; edge CPU near 100%",
+ "service": "edge-proxy",
+ "opened_at": "2019-07-02T13:45:00Z",
+ "source": {
+  "org": "Cloudflare",
+  "title": "Details of the Cloudflare outage on July 2, 2019",
+  "published": "2019-07-12",
+  "url": "https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/"
+ },
+ "replay_notes": "Replayed from a published postmortem. Times, numbers and quoted text come from the post at source.url; the JSON layout (alert names, metric names, log prefixes) is ours. Lines starting '[post]' paraphrase the published timeline; nothing here is from any private system.",
+ "alerts": [
+  {
+   "name": "waf_synthetic_check_failed",
+   "service": "edge-proxy",
+   "value": "fault",
+   "fired_at": "2019-07-02T13:45:00Z",
+   "severity": "page"
+  },
+  {
+   "name": "edge_http_cpu_percent",
+   "service": "edge-proxy",
+   "value": "nearly 100%",
+   "fired_at": "2019-07-02T13:45:00Z",
+   "severity": "warn"
+  }
+ ],
+ "deploys": [
+  {
+   "service": "edge-proxy",
+   "version": "waf-rules (XSS detection update)",
+   "previous": "waf-rules (before)",
+   "at": "2019-07-02T13:42:00Z",
+   "by": "automatic process (CI, global push via distributed KV store)",
+   "config_diff": {
+    "waf_managed_rule_xss": [
+     "previous rule",
+     "new rule with a regular expression that backtracks enormously"
+    ]
+   }
+  }
+ ],
+ "logs": [
+  "2019-07-02T13:42:00Z [post] a minor change to the WAF rules for XSS detection was deployed globally by an automatic process",
+  "2019-07-02T13:45:00Z [post] first page: synthetic test reports a fault with the WAF",
+  "2019-07-02T13:50:00Z [post] visitors to proxied domains get 502: front-line servers could not reach the processes that serve HTTP, CPU exhausted",
+  "2019-07-02T13:55:00Z [post] error logs indicate the WAF is in trouble; a CPU profile and strace point at the WAF"
+ ],
+ "metrics_text": "# from the post: CPUs serving HTTP/HTTPS spiked to nearly 100%; about 80% of traffic lost\nedge_http_cpu_percent 100\n",
+ "after_fix": {
+  "origin_5xx_percent": 0.0,
+  "note": "the post: global WAF terminate at 14:07, traffic and CPU back to expected levels by 14:09; the number feeds only the simulated verify step"
+ },
+ "published_fix": "Global terminate of the WAF (disable one component worldwide), then roll back the rule and re-enable the WAF at 14:52.",
+ "truth": {
+  "cause_type": "other",
+  "note": "ground truth for scoring only; never shown to the agents. A globally pushed rule (config) exhausted CPU."
+ }
+}

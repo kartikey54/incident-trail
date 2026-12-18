@@ -1,0 +1,25 @@
+{
+ "version": "4",
+ "groupKey": "{}:{alertname=\"HighErrorRate\"}",
+ "truncatedAlerts": 0,
+ "status": "firing",
+ "receiver": "incident-trail",
+ "groupLabels": {"alertname": "HighErrorRate"},
+ "commonLabels": {"service": "checkout-api", "namespace": "shop"},
+ "commonAnnotations": {},
+ "externalURL": "http://alertmanager.example:9093",
+ "alerts": [
+  {"status": "firing", "labels": {"alertname": "HighErrorRate", "service": "checkout-api", "namespace": "shop", "severity": "critical"},
+   "annotations": {"summary": "5xx above 2% for 5m", "description": "checkout-api 5xx rate is 6.1% (threshold 2%)", "value": "6.1%"},
+   "startsAt": "2027-01-20T14:39:20.123456789Z", "endsAt": "0001-01-01T00:00:00Z",
+   "generatorURL": "http://prometheus.example:9090/graph?g0.expr=...", "fingerprint": "a1b2c3d4e5f60718"},
+  {"status": "firing", "labels": {"alertname": "PoolNearlyExhausted", "service": "checkout-api", "namespace": "shop", "severity": "warning"},
+   "annotations": {"summary": "pool 24/24 in use"},
+   "startsAt": "2027-01-20T14:37:05.000Z", "endsAt": "0001-01-01T00:00:00Z",
+   "generatorURL": "http://prometheus.example:9090/graph?g0.expr=...", "fingerprint": "0f1e2d3c4b5a6978"},
+  {"status": "resolved", "labels": {"alertname": "NodeDiskPressure", "node": "worker-3", "severity": "warning"},
+   "annotations": {"summary": "disk pressure cleared"},
+   "startsAt": "2027-01-20T13:00:00Z", "endsAt": "2027-01-20T13:20:00Z",
+   "generatorURL": "http://prometheus.example:9090/graph?g0.expr=...", "fingerprint": "99aa88bb77cc66dd"}
+ ]
+}
