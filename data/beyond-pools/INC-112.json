@@ -1,0 +1,20 @@
+{
+  "id": "INC-112",
+  "title": "media-svc upload failures",
+  "service": "media-svc",
+  "opened_at": "2027-01-19T16:30:00Z",
+  "family": "Beyond connection pools: a repeat of INC-111 on another service and language (Java, different error text).",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "media-svc", "value": "8.2%", "threshold": "2%", "fired_at": "2027-01-19T16:28:40Z", "severity": "page"}
+  ],
+  "deploys": [],
+  "logs": [
+    "2027-01-19T16:28:01Z ERROR media-svc c.a.m.UploadController - write failed: java.io.IOException: No space left on device at /data/uploads/tmp/part-55102",
+    "2027-01-19T16:28:01Z ERROR media-svc status=503 path=/v2/upload",
+    "2027-01-19T16:28:07Z ERROR media-svc c.a.m.UploadController - write failed: java.io.IOException: No space left on device at /data/uploads/tmp/part-55107",
+    "2027-01-19T16:28:15Z INFO  media-svc status=200 path=/v2/media/9921"
+  ],
+  "metrics_text": "# scraped 2027-01-19T16:29:00Z\nhttp_5xx_percent{service=\"media-svc\"} 8.2\nfilesystem_used_percent{mount=\"/data\"} 99\nhikaricp_connections_active{pool=\"media\"} 4\nhikaricp_connections_max{pool=\"media\"} 20\npg_cpu_percent{cluster=\"media-db\"} 15\npg_locks_waiting{cluster=\"media-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.2, "volume_used_percent": 47},
+  "truth": {"cause_type": "disk_full", "note": "ground truth for scoring only; never shown to the agents"}
+}

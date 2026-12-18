@@ -43,6 +43,7 @@ def _ts(s: str) -> datetime:
 POOL_LOG = re.compile(r"(pool|conn(ection)?s?)[^\n]{0,80}?(timeout|timed out|not available|deadline exceeded|limit of)"
                       r"|failed to acquire conn", re.I)
 LEAK_LOG = re.compile(r"\bleak", re.I)
+DISK_LOG = re.compile(r"no space left on device|ENOSPC|disk quota exceeded", re.I)
 SIGNAL_TEXT = {
     "pool_timeouts_in_logs": "repeated connection-pool timeouts in the logs",
     "pool_saturated": "pool saturated (active connections at the maximum)",
@@ -54,8 +55,10 @@ SIGNAL_TEXT = {
     "pool_lowered_outside_deploy": "a manual config change (not a deploy) lowered a connection pool size in the hour before the page",
     "long_running_query": "one database session running for more than 5 minutes",
     "connection_leak_suspected": "the logs report a connection leak (connections borrowed and never returned)",
+    "disk_full_in_logs": "repeated 'no space left on device' write errors in the logs",
+    "volume_nearly_full": "the service's own volume is at least 95% full",
 }
-CAUSE_TYPES = ["pool_lowered_by_deploy", "pool_lowered_outside_deploy", "runaway_query", "connection_leak", "other"]
+CAUSE_TYPES = ["pool_lowered_by_deploy", "pool_lowered_outside_deploy", "runaway_query", "connection_leak", "disk_full", "other"]
 
 # metric name shapes -> the few numbers the rules need (HikariCP, pgxpool, SQLAlchemy, generic exporters)
 METRIC_SHAPES = [
@@ -65,6 +68,7 @@ METRIC_SHAPES = [
     ("db_cpu_percent", r"(pg|db).*cpu"),
     ("db_lock_waits", r"lock.*wait"),
     ("origin_5xx_percent", r"5xx"),
+    ("volume_used_percent", r"(volume|disk|filesystem).*used.*percent"),
 ]
 
 
@@ -132,6 +136,14 @@ def detect_signals(p: dict) -> dict:
         sig.append("pool_timeouts_in_logs")
     if any(LEAK_LOG.search(ln) for ln in p.get("logs", [])):
         sig.append("connection_leak_suspected")
+    disk_lines = [ln for ln in p.get("logs", []) if DISK_LOG.search(ln)]
+    if len(disk_lines) >= 2:
+        sig.append("disk_full_in_logs")
+        path = re.search(r"(/[\w.\-/]+)", disk_lines[0])
+        facts["disk"] = {"path": path.group(1).rsplit("/", 1)[0] or "/" if path else None}
+    if m.get("volume_used_percent", 0) >= 95:
+        sig.append("volume_nearly_full")
+        facts.setdefault("disk", {})["used_percent"] = int(m["volume_used_percent"])
     if m.get("pool_max") and m.get("pool_active", 0) >= m["pool_max"]:
         sig.append("pool_saturated")
     cpu, locks = m.get("db_cpu_percent", 0), m.get("db_lock_waits", 0)
@@ -279,6 +291,11 @@ class RuleReasoner:
             hyp = (f"Database saturated by a long-running {q.get('app', 'batch')} query (pid {q.get('pid')}, "
                    f"{q.get('runtime_s')} s) holding locks; requests queue for connections behind it")
             cause, words = "runaway_query", ("slow quer", "lock")
+        elif {"disk_full_in_logs", "volume_nearly_full"} <= have:
+            dk = facts.get("disk") or {}
+            hyp = (f"{p['service']}'s volume is full ({dk.get('used_percent')}% used): writes to {dk.get('path') or 'disk'} "
+                   f"fail with 'no space left on device', so requests that write return 5xx")
+            cause, words = "disk_full", ("disk", "space", "volume")
         else:
             return {"hypothesis": "Unknown: the signals match no runbook; escalate to a human", "cause_type": "unknown",
                     "confidence": 0.3, "signals": signals, "cites": []}
@@ -329,6 +346,16 @@ class RuleReasoner:
                  "why": "no deploy in the last 30 minutes; a rollback would not release the locks"},
                 {"action": "raise the pool size", "command": "kubectl set env ...", "chosen": False,
                  "why": "more connections would pile more queries onto a saturated database"}]
+        elif cause == "disk_full":
+            dk = facts.get("disk") or {}
+            best = {"action": f"free space on {svc}'s volume: purge temp and rotated files under {dk.get('path') or '/var/tmp'}, then expand the volume",
+                    "command": f"kubectl exec deploy/{svc} -- find {dk.get('path') or '/var/tmp'} -mmin +60 -delete && volumectl expand {svc} --by 50%",
+                    "chosen": True, "why": "the volume-full runbook says to free space first, then grow the volume; nothing else releases the writes"}
+            others = [
+                {"action": f"roll back {svc}", "command": f"deployctl rollback {svc}", "chosen": False,
+                 "why": "the disk stays full after a rollback; the files are still there"},
+                {"action": "restart pods", "command": f"kubectl rollout restart deploy/{svc}", "chosen": False,
+                 "why": "the volume is persistent; a restart does not free it"}]
         else:
             return {"options": [{"action": "escalate to a human", "command": "page secondary on-call", "chosen": True,
                                  "why": "no confident diagnosis; no runbook fix applies"}], "cites": []}
@@ -351,6 +378,9 @@ class RuleReasoner:
         elif cause == "connection_leak":
             learnings.append("Guardrail: alert on 'connection leak detection triggered' log lines, so a leak pages "
                              "before the pool runs out.")
+        elif cause == "disk_full":
+            learnings.append(f"Guardrail: alert on {p['service']}'s volume at 80%, and give temp and export files a "
+                             f"retention limit so they cannot fill the disk again.")
         elif cause == "runaway_query" and facts.get("top_query"):
             q = facts["top_query"]
             learnings.append(f"Guardrail: give {q.get('app', 'batch jobs')} a statement timeout so one run cannot "

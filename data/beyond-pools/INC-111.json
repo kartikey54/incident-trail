@@ -1,0 +1,23 @@
+{
+  "id": "INC-111",
+  "title": "reports-api 500s on exports",
+  "service": "reports-api",
+  "opened_at": "2027-01-14T11:12:00Z",
+  "family": "Beyond connection pools: a different failure family, to show the same lesson loop outside pool errors.",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "reports-api", "value": "5.4%", "threshold": "2%", "fired_at": "2027-01-14T11:10:30Z", "severity": "page"},
+    {"name": "node_disk_used_percent", "node": "log-shipper-2", "value": "86%", "threshold": "85%", "fired_at": "2027-01-14T10:40:00Z", "severity": "warn"}
+  ],
+  "deploys": [
+    {"service": "reports-api", "version": "v5.8.0", "previous": "v5.7.2", "at": "2027-01-12T09:00:00Z", "by": "ci", "config_diff": {"EXPORT_FORMAT_DEFAULT": ["csv", "xlsx"]}}
+  ],
+  "logs": [
+    "2027-01-14T11:09:58Z ERROR reports-api OSError: [Errno 28] No space left on device: '/var/tmp/exports/q4-ledger-8812.xlsx'",
+    "2027-01-14T11:09:58Z ERROR reports-api POST /v1/exports 500",
+    "2027-01-14T11:10:04Z ERROR reports-api OSError: [Errno 28] No space left on device: '/var/tmp/exports/q4-ledger-8813.xlsx'",
+    "2027-01-14T11:10:09Z INFO  reports-api GET /v1/reports/88 200"
+  ],
+  "metrics_text": "# scraped 2027-01-14T11:11:00Z\nhttp_5xx_percent{service=\"reports-api\"} 5.4\nkubelet_volume_used_percent{pvc=\"reports-api-scratch\"} 100\nhikaricp_connections_active{pool=\"reports\"} 6\nhikaricp_connections_max{pool=\"reports\"} 30\npg_cpu_percent{cluster=\"reports-db\"} 22\npg_locks_waiting{cluster=\"reports-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.1, "volume_used_percent": 41},
+  "truth": {"cause_type": "disk_full", "note": "ground truth for scoring only; never shown to the agents"}
+}

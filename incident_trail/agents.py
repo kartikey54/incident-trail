@@ -58,9 +58,9 @@ def say(who: str, text: str) -> None:
 
 
 def incident_dirs() -> list[Path]:
-    """Bundled incidents, the held-out set, then your own folders (INCIDENT_TRAIL_INCIDENTS, ':'-separated)."""
+    """Bundled incidents, the held-out set, the disk-full family, then your own folders (INCIDENT_TRAIL_INCIDENTS, ':'-separated)."""
     extra = [Path(d).expanduser() for d in os.environ.get("INCIDENT_TRAIL_INCIDENTS", "").split(os.pathsep) if d]
-    return [DATA / "incidents", DATA / "held-out", *extra]
+    return [DATA / "incidents", DATA / "held-out", DATA / "beyond-pools", *extra]
 
 
 def load_incident(incident_id: str) -> dict:
@@ -716,17 +716,19 @@ class Remediation(Agent):
                                      "application/json", agent_id=self.agent_id, datapack_id=r.datapack_id)
         r.evidence["metrics-after.json"] = art["content_hash"]
         a, before = inc["after_fix"], metrics_of(inc)
-        healthy = a["origin_5xx_percent"] < 0.5 and a["pool_wait_p99_ms"] < 50
+        pool_ok = "pool_wait_p99_ms" not in a or a["pool_wait_p99_ms"] < 50  # incidents without a pool skip that check
+        healthy = a["origin_5xx_percent"] < 0.5 and pool_ok
+        pool_txt = f", pool wait p99 {a['pool_wait_p99_ms']} ms" if "pool_wait_p99_ms" in a else ""
         self.step("verify", input="metrics after the fix",
-                  output=f"5xx {a['origin_5xx_percent']}%, pool wait p99 {a['pool_wait_p99_ms']} ms -> {'mitigated' if healthy else 'NOT mitigated'}",
+                  output=f"5xx {a['origin_5xx_percent']}%{pool_txt} -> {'mitigated' if healthy else 'NOT mitigated'}",
                   reasoning="Verify rule: 5xx under 0.5% and pool wait p99 under 50 ms.",
                   plan=["hand off to postmortem"], evidence=[art["content_hash"]],
                   extra={"evidence_files": {"metrics-after.json": art["content_hash"]}})
         self.remember(f"{inc['id']} outcome: {chosen['action']} fixed it. 5xx {before.get('origin_5xx_percent')}% -> "
                       f"{a['origin_5xx_percent']}%. Approved by {who}.", "outcome", action=chosen["action"])
         say("remediation", f"executed (simulated): {chosen['command']}")
-        say("remediation", f"verified: 5xx {before.get('origin_5xx_percent')}% -> {a['origin_5xx_percent']}%, "
-                           f"pool wait p99 {before.get('pool_wait_p99_ms')} -> {a['pool_wait_p99_ms']} ms")
+        say("remediation", f"verified: 5xx {before.get('origin_5xx_percent')}% -> {a['origin_5xx_percent']}%"
+                           + (f", pool wait p99 {before.get('pool_wait_p99_ms')} -> {a['pool_wait_p99_ms']} ms" if pool_txt else ""))
 
 
 class Postmortem(Agent):

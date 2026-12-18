@@ -217,3 +217,34 @@ class HeldOutTest(unittest.TestCase):
         self.assertEqual(self.r.run("diagnose", p, [])[0]["cause_type"], "unknown")  # escalates, no wrong fix
         for inc in ("INC-109", "INC-110"):
             self.assertNotIn("truth", held_out(inc)[0])
+
+
+class BeyondPoolsTest(unittest.TestCase):
+    """A second failure family (a service's own volume full) runs through the same lesson loop."""
+
+    def setUp(self):
+        self.r = RuleReasoner()
+
+    def load(self, inc_id):
+        inc = json.loads((DATA.parent / "beyond-pools" / f"{inc_id}.json").read_text())
+        ev = {k: inc[k] for k in EVIDENCE_KEYS if k in inc}
+        sig = detect_signals(ev)
+        return dict(ev, signals=sig["signals"], facts=sig["facts"], id=inc_id, title=inc["title"]), inc["truth"]["cause_type"]
+
+    def test_disk_lesson_learned_on_first_and_reused_on_repeat_only(self):
+        first, truth = self.load("INC-111")
+        d, _ = self.r.run("diagnose", first, [])
+        self.assertEqual(d["cause_type"], truth)
+        self.assertIn("/var/tmp/exports", d["hypothesis"])
+        plan, _ = self.r.run("plan", dict(first, cause_type=d["cause_type"]), [])
+        self.assertIn("free space", plan["options"][0]["action"])
+        pm, _ = self.r.run("postmortem", dict(first, hypothesis=d["hypothesis"], cause_type=d["cause_type"],
+                                               fix=plan["options"][0]["action"], signature=first["signals"]), [])
+        lesson = {"ref": "D1", "kind": "learning", "text": pm["learnings"][0] + " Signature: "
+                  + " + ".join(first["signals"]) + "."}
+        repeat, truth2 = self.load("INC-112")  # Java, different error text and metric name
+        self.assertTrue(self.r.run("match_lessons", repeat, [lesson])[0]["checks"][0]["match"])
+        self.assertEqual(self.r.run("diagnose", repeat, [])[0]["cause_type"], truth2)
+        # the disk lesson never fires on a pool incident, and the pool lesson never fires here
+        self.assertFalse(self.r.run("match_lessons", payload("INC-101"), [lesson])[0]["checks"][0]["match"])
+        self.assertFalse(self.r.run("match_lessons", repeat, [POOL_LESSON])[0]["checks"][0]["match"])

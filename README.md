@@ -20,7 +20,7 @@ Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](h
 
 | Meko part | In IncidentTrail |
 |---|---|
-| **Knowledge** | 8 runbooks uploaded with `knowledgebase_upload_file`; indexing is awaited and a timeout is an error. Runbook-only lookups (ruling out noisy alerts) use `knowledgebase_search`. |
+| **Knowledge** | 9 runbooks uploaded with `knowledgebase_upload_file`; indexing is awaited and a timeout is an error. Runbook-only lookups (ruling out noisy alerts) use `knowledgebase_search`. |
 | **Memory** | Triage writes its hypothesis with `memory_add` (metadata: incident, kind, cause type, signals, matched lesson). Remediation and postmortem read it back with `memory_search` and metadata `filters`. No hand-off in code. |
 | **Learning** | The postmortem agent proposes lessons with a symptom signature. A human approves or rejects each one; `memory_promote` makes the approved ones collective memory. Every approved lesson gets a **track record**: one memory the postmortem agent keeps current with `memory_update` after each incident that checked it, so Meko's memory history shows where the lesson held and where it did not. Meko's own extractor can propose candidates too (above). |
 | **Sharing context to improve it** | Triage runs `context_search` twice (the page as written, and the symptoms as named signals). Each approved lesson that comes back is checked against the evidence, with its track record, and accepted or rejected with the reason traced. **Across teams:** datapacks filed in one Meko project (`project_create`, `project_add_datapack`, found again with `datapack_describe` and `project_describe`) read each other's approved lessons with `knowledgebase_search`, and write their verdicts back into the owning team's track record (`memory_update` in that datapack). Claude Code reads the same datapack over MCP. |
@@ -134,16 +134,21 @@ The look-alikes are the point. On INC-106 a person lowered the pool by hand with
 
 Raw results: [docs/benchmark-claude.json](docs/benchmark-claude.json) (every run, every incident). The rule engine gives the same lesson decisions on every run: [docs/benchmark-rules.json](docs/benchmark-rules.json). The samples on this page (explain, SQL, lesson, ask) come from one recorded Claude demo run: [docs/demo-claude.txt](docs/demo-claude.txt).
 
-### Held-out check: two incidents written after the rules were frozen
+### Beyond the eight: held-out incidents and a second failure family
 
-The eight incidents above were written while the detectors were built, so a perfect rule-engine score says little on its own. `data/held-out/` holds two more, written on 2026-12-18 after the detectors and the lesson matcher were frozen at commit `7104d96`, in formats the code had never seen, and committed before the first run (`2ffdf90`, `95b4b7c`). No rule was changed afterwards.
+The eight incidents above were written while the detectors were built, so a perfect rule-engine score says little on its own, and they are all connection-pool symptoms. Four more incidents test both limits:
 
-| Held-out incident | New formats | Truth | Result (rule engine, after the eight-incident demo, local Meko) |
+- **Held-out** (`data/held-out/`): INC-109 and INC-110 were written on 2026-12-18 after the detectors and the lesson matcher were frozen at commit `7104d96`, in formats the code had never seen, and committed before the first run (`2ffdf90`, `95b4b7c`). No rule was changed afterwards.
+- **A second family** (`data/beyond-pools/`): a service's own volume fills up. One new runbook, one new signal pair and one plan were added; the lesson loop itself (signature, human approval, `memory_promote`, check before reuse, track record) is unchanged.
+
+| Incident | What it is | Truth | Result (rule engine, local Meko, after the eight-incident demo) |
 |---|---|---|---|
-| INC-109, a repeat | Node.js `pg` pool, JSON log lines, Helm `values.postgres.poolMax` diff, new metric names | pool lowered by a deploy | pool lesson **accepted**, the other three **rejected**; rollback to `chart-3.3.1`; postmortem adds evidence to the lesson, no duplicate |
-| INC-110, a look-alike | Rust `deadpool`, logfmt logs; pool timeouts right after a deploy, but the deploy tripled replicas and the DB is at 94% CPU | DB overload (no runbook for it) | all four lessons **rejected** in writing (`lacks db_healthy, pool_lowered_by_deploy; it shows db_saturated`); **escalated to a human**, no wrong rollback |
+| INC-109 (held-out) | repeat: Node.js `pg` pool, JSON log lines, Helm `values.postgres.poolMax` diff, new metric names | pool lowered by a deploy | pool lesson **accepted**, the other three **rejected**; rollback to `chart-3.3.1`; postmortem adds evidence, no duplicate lesson |
+| INC-110 (held-out) | look-alike: Rust `deadpool`, logfmt; pool timeouts right after a deploy, but the deploy tripled replicas and the DB is at 94% CPU | DB overload (no runbook for it) | all four lessons **rejected** in writing (`lacks db_healthy, pool_lowered_by_deploy; it shows db_saturated`); **escalated to a human**, no wrong rollback |
+| INC-111 (new family) | first: Python export job, `[Errno 28] No space left on device`; a log-shipper disk alert fires too | the service's volume is full | log-shipper alert **ruled out** by its runbook; pool lessons **rejected**; free space, then expand; a human approves the new disk lesson |
+| INC-112 (new family) | repeat: Java upload service, `java.io.IOException: No space left on device`, a different metric name | the service's volume is full | disk lesson **accepted**, pool lessons rejected; 14 vs 34 illustrative minutes and 4,018 vs 7,540 estimated input tokens against INC-111 |
 
-Lesson scores over all ten: 22 checks, 0 wrong accepts, 0 missed. Diagnosis 9 of 10: INC-110 has no runbook, so triage says "unknown, escalate" instead of naming the cause. Two tests (`HeldOutTest`) pin this; the full run is in [docs/held-out-rules.txt](docs/held-out-rules.txt). Two incidents is still a small set.
+Lesson scores over all twelve: 31 checks, **0 wrong accepts, 0 missed**. Diagnosis 11 of 12: INC-110 has no runbook, so triage says "unknown, escalate" instead of naming the cause. `HeldOutTest` and `BeyondPoolsTest` pin this; the full run is in [docs/beyond-the-eight-rules.txt](docs/beyond-the-eight-rules.txt). These four ran with the rule engine only, not yet with Claude, and four incidents is still a small set.
 
 ## Shared memory across teams, through a Meko project
 
@@ -406,14 +411,14 @@ An incident is one JSON file. Put yours in a folder and point IncidentTrail at i
 ```
 
 ```sh
-export INCIDENT_TRAIL_INCIDENTS=~/my-incidents     # ':'-separated folders, searched after data/incidents and data/held-out
+export INCIDENT_TRAIL_INCIDENTS=~/my-incidents     # ':'-separated folders, searched after the bundled folders
 python3 -m incident_trail seed                       # runbooks into Meko (add your own .md runbooks to data/runbooks first)
 python3 -m incident_trail --model claude run INC-2041   # asks you before the (simulated) fix
 python3 -m incident_trail learnings INC-2041            # review the proposed lessons; --approve <id> promotes them
 python3 -m incident_trail explain INC-2041 4            # why any decision was made
 ```
 
-Only `id`, `service`, `opened_at` and some evidence are required; `after_fix` is what the simulated fix reports, and `truth` is optional (it is used only by `scores`). With `--model claude`, Claude reads your raw logs and metrics itself; the rule engine only knows common pool, deploy and database shapes. Remediation stays simulated: IncidentTrail never touches your systems.
+Required: `id`, `title`, `service`, `opened_at`, `alerts`, `logs` and `after_fix.origin_5xx_percent` (what the simulated fix reports); the rest is optional evidence, and `truth` is optional (it is used only by `scores`). With `--model claude`, Claude reads your raw logs and metrics itself; the rule engine only knows common pool, deploy and database shapes. Remediation stays simulated: IncidentTrail never touches your systems.
 
 ## Commands
 
@@ -446,7 +451,7 @@ Say no at the approval prompt. The run stops and the rejection is recorded. `run
 python3 -m unittest discover -s tests -v
 ```
 
-30 tests. Unit tests cover signal detection on all eight incidents, the two held-out incidents (repeat reused, look-alike rejected and escalated) (including raw Prometheus text and a `pg_stat_activity` table), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, reject-then-resume, and a team in the same Meko project reusing another team's lesson while a team outside it does not. They skip themselves when no Meko is running; CI runs them all.
+31 tests. Unit tests cover signal detection on all eight incidents, the two held-out incidents (repeat reused, look-alike rejected and escalated), the disk-full family (lesson learned once, reused on the repeat, never crossed with the pool lesson) (including raw Prometheus text and a `pg_stat_activity` table), lesson matching over the whole sequence against the ground truth (no wrong and no missed reuse), plans for each cause, the hash covering plan and cited text, the SQL lesson scores, the ledger summary (no scoring labels leak into Meko), the doctor's advice for a Meko started through its link, and the MCP client. End-to-end tests run against a real Meko in throwaway datapacks: lesson reuse and rejection with the reason in the trace, the track record's memory history, the ledger summary found by `context_search`, tampering breaking the chain, reject-then-resume, and a team in the same Meko project reusing another team's lesson while a team outside it does not. They skip themselves when no Meko is running; CI runs them all.
 
 ## Project layout
 
@@ -459,9 +464,10 @@ incident_trail/
   replay.py     replay, evidence check, hash chain, explain, ask, lesson, HTML audit report
   __main__.py   CLI: doctor, demo, benchmark, report, scores, audit-sql, ...
 data/
-  runbooks/     8 synthetic runbooks
+  runbooks/     9 synthetic runbooks
   incidents/    8 synthetic incidents (alerts, logs, deploys, config audit, metrics, db activity, truth label)
   held-out/     2 incidents written after the detectors were frozen (INC-109 repeat, INC-110 look-alike)
+  beyond-pools/ 2 incidents of a second failure family, a full service volume (INC-111 first, INC-112 repeat)
 docs/           audit reports, benchmark results, recorded demo, screenshots
 scripts/        ask-with-claude-code.sh
 .github/        CI: install Meko, doctor, demo, share, all tests; a second job runs the demo with the ledger on YugabyteDB
@@ -470,7 +476,7 @@ scripts/        ask-with-claude-code.sh
 ## Honest notes
 
 - **All data is synthetic** and nothing touches real infrastructure: "execute" is simulated and the after-fix metrics come from the incident file.
-- **In Claude mode the model reads the raw evidence.** Claude names the signals from the logs, Prometheus text, config audit and `pg_stat_activity` itself; a small code detector runs beside it and the trace records both and any disagreement. Matching lessons, ruling out alerts, diagnosing, planning and writing lessons are Claude's answers. The rule engine is the offline fallback for CI; its detector knows the metric and log shapes used in these synthetic incidents, so its perfect score says little on its own; the two held-out incidents (above) are the fairer test of it.
+- **In Claude mode the model reads the raw evidence.** Claude names the signals from the logs, Prometheus text, config audit and `pg_stat_activity` itself; a small code detector runs beside it and the trace records both and any disagreement. Matching lessons, ruling out alerts, diagnosing, planning and writing lessons are Claude's answers. The rule engine is the offline fallback for CI; its detector knows the metric and log shapes used in these synthetic incidents, so its perfect score says little on its own; the held-out incidents (above) are the fairer test of it.
 - **The ground truth is ours.** Each incident file names its true cause for scoring. The agents never see it (a test checks this). Eight incidents is a small set: the scores show the mechanism works, not how often it would work in production.
 - **Minutes are illustrative.** They come from a fixed cost per step type (ruling out alerts 9 minutes, checking a lesson 1), so they show which steps ran, not a measurement. The measured numbers are model tokens, model calls and wall-clock seconds.
 - **Claude tokens are the API's own counts**, sent through a local proxy that adds a small fixed prompt to every call; both arms pay it. Rule-engine tokens are prompt characters / 4.
