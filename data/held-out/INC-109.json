@@ -1,0 +1,24 @@
+{
+  "id": "INC-109",
+  "title": "billing-api 502s after a Helm upgrade",
+  "service": "billing-api",
+  "opened_at": "2027-01-11T14:41:00Z",
+  "held_out": "Written on 2026-12-18 after the detectors and lesson matcher were frozen at commit 7104d96. New stack (Node.js, node-postgres), new log format (JSON lines), new metric names, config diff from Helm values. Never used to tune any rule.",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "billing-api", "value": "6.1%", "threshold": "2%", "fired_at": "2027-01-11T14:39:20Z", "severity": "page"},
+    {"name": "kafka_consumer_lag", "group": "billing-events", "value": "4200", "threshold": "5000", "fired_at": "2027-01-11T14:30:00Z", "severity": "info"}
+  ],
+  "deploys": [
+    {"service": "billing-api", "version": "chart-3.4.0", "previous": "chart-3.3.1", "at": "2027-01-11T14:22:00Z", "by": "argocd",
+     "config_diff": {"values.postgres.poolMax": ["24", "4"], "values.replicaCount": ["3", "3"]}}
+  ],
+  "logs": [
+    "{\"ts\":\"2027-01-11T14:38:51Z\",\"level\":\"error\",\"svc\":\"billing-api\",\"msg\":\"pg pool: timeout exceeded when trying to connect\",\"waiting\":41,\"route\":\"POST /v2/invoices\"}",
+    "{\"ts\":\"2027-01-11T14:38:51Z\",\"level\":\"error\",\"svc\":\"billing-api\",\"msg\":\"request failed\",\"status\":502,\"route\":\"POST /v2/invoices\",\"ms\":5003}",
+    "{\"ts\":\"2027-01-11T14:38:55Z\",\"level\":\"error\",\"svc\":\"billing-api\",\"msg\":\"pg pool: timeout exceeded when trying to connect\",\"waiting\":44,\"route\":\"GET /v2/invoices/:id\"}",
+    "{\"ts\":\"2027-01-11T14:39:02Z\",\"level\":\"info\",\"svc\":\"billing-api\",\"msg\":\"request ok\",\"status\":200,\"route\":\"GET /healthz\",\"ms\":2}"
+  ],
+  "metrics_text": "# scraped 2027-01-11T14:40:00Z\nhttp_requests_5xx_percent{service=\"billing-api\"} 6.1\nnodepg_pool_active_clients{service=\"billing-api\"} 4\nnodepg_pool_max_clients{service=\"billing-api\"} 4\nnodepg_pool_wait_seconds{service=\"billing-api\",quantile=\"0.99\"} 5.0\npg_cpu_percent{cluster=\"billing-db\"} 15\npg_lock_waits{cluster=\"billing-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.1, "pool_wait_p99_ms": 4, "pool_active": 7, "pool_max": 24},
+  "truth": {"cause_type": "pool_lowered_by_deploy", "note": "ground truth for scoring only; never shown to the agents"}
+}
