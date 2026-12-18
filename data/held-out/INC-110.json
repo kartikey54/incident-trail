@@ -1,0 +1,24 @@
+{
+  "id": "INC-110",
+  "title": "ledger-api 504s after a release (look-alike)",
+  "service": "ledger-api",
+  "opened_at": "2027-01-12T09:05:00Z",
+  "held_out": "Written on 2026-12-18 after the detectors and lesson matcher were frozen at commit 7104d96. Look-alike: pool timeouts right after a deploy, but the deploy raised the replica count (more total connections), so the database is overloaded and the pool size was never lowered. The pool lesson must not fire. New stack (Rust, deadpool), logfmt logs, new metric names.",
+  "alerts": [
+    {"name": "http_5xx_rate", "service": "ledger-api", "value": "4.8%", "threshold": "2%", "fired_at": "2027-01-12T09:03:40Z", "severity": "page"},
+    {"name": "node_disk_used_percent", "node": "ledger-db-2", "value": "81%", "threshold": "85%", "fired_at": "2027-01-12T08:50:00Z", "severity": "info"}
+  ],
+  "deploys": [
+    {"service": "ledger-api", "version": "v4.2.0", "previous": "v4.1.7", "at": "2027-01-12T08:49:00Z", "by": "ci",
+     "config_diff": {"REPLICAS": ["4", "12"], "DEADPOOL_MAX_SIZE": ["16", "16"]}}
+  ],
+  "logs": [
+    "ts=2027-01-12T09:02:58Z level=error svc=ledger-api msg=\"deadpool: timed out waiting for connection\" pool=primary wait_ms=3000",
+    "ts=2027-01-12T09:02:58Z level=error svc=ledger-api msg=\"request failed\" status=504 path=/v1/postings",
+    "ts=2027-01-12T09:03:04Z level=error svc=ledger-api msg=\"deadpool: timed out waiting for connection\" pool=primary wait_ms=3000",
+    "ts=2027-01-12T09:03:10Z level=warn svc=ledger-api msg=\"slow query\" ms=2870 stmt=\"SELECT ... FROM postings\""
+  ],
+  "metrics_text": "# scraped 2027-01-12T09:04:00Z\nhttp_5xx_percent{service=\"ledger-api\"} 4.8\ndeadpool_active_connections{service=\"ledger-api\"} 16\ndeadpool_max_connections{service=\"ledger-api\"} 16\ndeadpool_wait_seconds{quantile=\"0.99\"} 3.0\npg_cpu_percent{cluster=\"ledger-db\"} 94\npg_lock_waits{cluster=\"ledger-db\"} 0\n",
+  "after_fix": {"origin_5xx_percent": 0.3, "pool_wait_p99_ms": 12, "pool_active": 9, "pool_max": 16},
+  "truth": {"cause_type": "other", "note": "database CPU saturated by 3x more replicas; ground truth for scoring only; never shown to the agents"}
+}
