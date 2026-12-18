@@ -12,9 +12,11 @@
 |---|---|---|---|
 | repeats reused the right lesson (4 repeats x 3 Claude runs) | wrong lessons accepted: every look-alike was rejected in writing | model input tokens on repeats vs a fair control (all eight: -11%; look-alikes cost +8 to +24%) | share lessons through one Meko project; the other team's checks flow back into the owner's lesson history |
 
-Scope: 8 synthetic incidents with a hidden ground-truth cause; remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
+Scope: 8 synthetic incidents with a hidden ground-truth cause, plus 2 held-out incidents and a second failure family ([below](#beyond-the-eight-held-out-incidents-and-a-second-failure-family)); remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
 
 Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/#video) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
+
+**Jump to:** [Meko parts](#how-each-part-of-meko-is-used) · [Explain a decision](#can-you-explain-why-the-agent-rolled-back-production-in-under-two-minutes) · [Results](#results) · [Held-out and a second failure family](#beyond-the-eight-held-out-incidents-and-a-second-failure-family) · [Shared memory across teams](#shared-memory-across-teams-through-a-meko-project) · [YugabyteDB](#built-on-yugabytedb-blended-into-meko) · [Quick start](#quick-start) · [Use it on your own incidents](#use-it-on-your-own-incidents) · [Honest notes](#honest-notes)
 
 ## How each part of Meko is used
 
@@ -148,7 +150,14 @@ The eight incidents above were written while the detectors were built, so a perf
 | INC-111 (new family) | first: Python export job, `[Errno 28] No space left on device`; a log-shipper disk alert fires too | the service's volume is full | log-shipper alert **ruled out** by its runbook; pool lessons **rejected**; free space, then expand; a human approves the new disk lesson |
 | INC-112 (new family) | repeat: Java upload service, `java.io.IOException: No space left on device`, a different metric name | the service's volume is full | disk lesson **accepted**, pool lessons rejected; 14 vs 34 illustrative minutes and 4,018 vs 7,540 estimated input tokens against INC-111 |
 
-Lesson scores over all twelve: 31 checks, **0 wrong accepts, 0 missed**. Diagnosis 11 of 12: INC-110 has no runbook, so triage says "unknown, escalate" instead of naming the cause. `HeldOutTest` and `BeyondPoolsTest` pin this; the full run is in [docs/beyond-the-eight-rules.txt](docs/beyond-the-eight-rules.txt). These four ran with the rule engine only, not yet with Claude, and four incidents is still a small set.
+Lesson scores over all twelve: 31 checks, **0 wrong accepts, 0 missed**. Diagnosis 11 of 12: INC-110 has no runbook, so triage says "unknown, escalate" instead of naming the cause. `HeldOutTest` and `BeyondPoolsTest` pin this; the full run is in [docs/beyond-the-eight-rules.txt](docs/beyond-the-eight-rules.txt). **With Claude Sonnet 5.5** (one run after a Claude demo, [docs/beyond-the-eight-claude.txt](docs/beyond-the-eight-claude.txt)):
+
+- INC-109: pool lesson accepted, the other three rejected with reasons; rollback to `chart-3.3.1`.
+- INC-110: all four lessons rejected. Claude went further than the rule engine: it named the real cause (the deploy tripled replicas against an unchanged pool size of 16, so the database saturated), rejected "raise the pool" because it would add load, and rolled the release back.
+- INC-111: diagnosed (the scratch volume at 100%), the log-shipper alert ruled out, space freed; a human approved the disk lesson.
+- INC-112: diagnosed and fixed correctly, but the disk lesson, promoted seconds earlier, did not come back from `context_search`, so it was investigated from scratch. That is one **missed** reuse (no wrong one), and the price was the full investigation (12,724 input tokens, as on INC-111).
+
+Claude scores over all twelve: 25 lesson checks, **0 wrong accepts, 1 missed**; diagnosis 12 of 12. Four incidents is still a small set.
 
 ## Shared memory across teams, through a Meko project
 
