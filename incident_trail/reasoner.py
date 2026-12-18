@@ -147,8 +147,8 @@ def detect_signals(p: dict) -> dict:
     if m.get("pool_max") and m.get("pool_active", 0) >= m["pool_max"]:
         sig.append("pool_saturated")
     cpu, locks = m.get("db_cpu_percent", 0), m.get("db_lock_waits", 0)
-    if cpu < 50 and locks == 0:
-        sig.append("db_healthy")
+    if cpu < 50 and locks == 0 and ("db_cpu_percent" in m or "db_lock_waits" in m):
+        sig.append("db_healthy")  # only from database metrics; no metrics is not "healthy" (found on PUB-201)
     if cpu >= 80 or locks > 0:
         sig.append("db_saturated")
     recent = []

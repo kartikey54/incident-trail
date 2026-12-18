@@ -791,6 +791,13 @@ class Postmortem(Agent):
                       plan=["done"], cites=[r.known_pattern, f"memory:{ids[0]}"], sim="recall")
             say("postmortem", f"no new lesson: {inc['id']} confirms {_short(r.known_pattern)} (evidence added, no duplicate)")
             return art["content_hash"]
+        if r.status == "escalated" and (r.cause_type or "unknown") == "unknown":
+            # No diagnosis means no lesson: a lesson whose root cause is "unknown" would only teach the next run to guess.
+            self.step("propose_learnings", input="postmortem", output="no lesson proposed: escalated without a diagnosis",
+                      reasoning="Agents propose lessons only from a diagnosed incident; the human who resolves this one "
+                                "writes the lesson.", plan=["wait for the human investigation"], sim="recall")
+            say("postmortem", "no lesson proposed: escalated without a diagnosis (the human who resolves it writes it)")
+            return art["content_hash"]
         ids = [self.remember(l, "learning", status="proposed", cause_type=r.cause_type or "other") for l in learnings]
         self.step("propose_learnings", input="postmortem", output=f"proposed {len(ids)} lessons: " + ", ".join(i[:8] for i in ids),
                   reasoning="Agents propose, humans approve. Only approved lessons become shared team knowledge.",

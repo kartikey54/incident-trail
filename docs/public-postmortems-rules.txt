@@ -1,5 +1,6 @@
 # Public postmortems (PUB-201 GitHub 2018-10-21, PUB-202 Cloudflare 2019-07-02, PUB-203 Cloudflare 2025-11-18), rule engine, local Meko, 2026-12-18, fresh datapack.
-# Detectors unchanged for these incidents. A human approved the INC-101 pool lesson and the INC-111 disk lesson first. Reset/seed output omitted.
+# After two fixes found on these incidents: db_healthy only from database metrics, and no lesson proposed after an escalation without a diagnosis.
+# A human approved the INC-101 pool lesson and the INC-111 disk lesson first. Reset/seed output omitted. Lesson checks total 7: 1 on INC-111, 6 on PUB-201..203.
 
 $ python3 -m incident_trail --model rules run INC-101 --yes
 [       meko] INC-101 opened: checkout-api returning 5xx (reasoner: rules, rule engine)
@@ -21,14 +22,14 @@ $ python3 -m incident_trail --model rules run INC-101 --yes
 [      human] approved by on-call engineer (--yes)
 [remediation] executed (simulated): deployctl rollback checkout-api --to v2.13.2
 [remediation] verified: 5xx 18.4% -> 0.2%, pool wait p99 4800 -> 12 ms
-[ postmortem] postmortem stored as artifact sha256 57f8bcb49fae
+[ postmortem] postmortem stored as artifact sha256 795e549ee1c0
 [ postmortem] proposed lesson: Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), that deploy lowered a connection pool ...
 [ postmortem] proposed lesson: Guardrail: CI should flag any change to DB_POOL_MAX or another pool size that lowers it by more than half....
 [       meko] Meko tool calls this run: 36 (9 distinct tools)
 
 $ python3 -m incident_trail --model rules learnings INC-101 --approve
-[      human] lesson 6440ab92 (proposed by the postmortem agent): Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), that deploy lowered a connection pool size, pool...
-[      human] lesson 3a7e8512 (proposed by the postmortem agent): Guardrail: CI should flag any change to DB_POOL_MAX or another pool size that lowers it by more than half....
+[      human] lesson 6f98964a (proposed by the postmortem agent): Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), that deploy lowered a connection pool size, pool...
+[      human] lesson ff88b6b2 (proposed by the postmortem agent): Guardrail: CI should flag any change to DB_POOL_MAX or another pool size that lowers it by more than half....
 [      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
 [       meko] Meko tool calls this run: 24 (8 distinct tools)
 
@@ -37,7 +38,7 @@ $ python3 -m incident_trail --model rules run INC-111 --yes
 [     triage] stored 4 evidence artifacts in Meko (sha256 cc8f8973, 67bbedf5, a11ca761, e1d0780e)
 [     triage] signals (rules): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
 [     triage] context_search -> 2 runbook, 2 memory, 1 conversation, 1 learning
-[     triage] lesson learning:6440ab92 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] lesson learning:6f98964a rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
 [     triage] rule out node_disk_used_percent: unrelated (runbook says it cannot explain API 5xx)
 [     triage] hypothesis: reports-api's volume is full (100% used): writes to /var/tmp/exports fail with 'no space left on device', so requests that write return 5xx (83%)
 [     triage]   - database healthy (CPU under 50%, no lock waits)
@@ -51,77 +52,74 @@ $ python3 -m incident_trail --model rules run INC-111 --yes
 [      human] approved by on-call engineer (--yes)
 [remediation] executed (simulated): kubectl exec deploy/reports-api -- find /var/tmp/exports -mmin +60 -delete && volumectl expand reports-api --by 50%
 [remediation] verified: 5xx 5.4% -> 0.1%
-[ postmortem] postmortem stored as artifact sha256 7bd11ed32ee4
-[ postmortem] started track record of learning:6440ab92: did not fit on INC-111
+[ postmortem] postmortem stored as artifact sha256 1a5f6aff4a7a
+[ postmortem] started track record of learning:6f98964a: did not fit on INC-111
 [ postmortem] proposed lesson: Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), repeated 'no space left on device' wri...
 [ postmortem] proposed lesson: Guardrail: alert on reports-api's volume at 80%, and give temp and export files a retention limit so they cann...
 [       meko] Meko tool calls this run: 41 (10 distinct tools)
 
 $ python3 -m incident_trail --model rules learnings INC-111 --approve
-[      human] lesson 024a74cc (proposed by the postmortem agent): Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), repeated 'no space left on device' write errors ...
-[      human] lesson b82e90b8 (proposed by the postmortem agent): Guardrail: alert on reports-api's volume at 80%, and give temp and export files a retention limit so they cannot fill th...
+[      human] lesson 1087dc64 (proposed by the postmortem agent): Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), repeated 'no space left on device' write errors ...
+[      human] lesson 453188cf (proposed by the postmortem agent): Guardrail: alert on reports-api's volume at 80%, and give temp and export files a retention limit so they cannot fill th...
 [      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
 [       meko] Meko tool calls this run: 27 (8 distinct tools)
 
 $ python3 -m incident_trail --model rules run PUB-201 --yes
 [       meko] PUB-201 opened: Site degraded after a 43 s network partition; MySQL writes failed over to the other data center (reasoner: rules, rule engine)
 [     triage] stored 5 evidence artifacts in Meko (sha256 9699a797, 04239dd7, 4f53cda1, eb676bc9, d6d7381a)
-[     triage] signals (rules): db_healthy, no_recent_deploy
+[     triage] signals (rules): no_recent_deploy
 [     triage] context_search -> 13 runbook, 2 learning, 5 memory, 1 conversation
-[     triage] lesson learning:024a74cc rejected: differs: this incident lacks disk_full_in_logs, volume_nearly_full
-[     triage] lesson learning:6440ab92 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows no_recent_deploy
+[     triage] lesson learning:1087dc64 rejected: differs: this incident lacks db_healthy, disk_full_in_logs, volume_nearly_full
+[     triage] lesson learning:6f98964a rejected: differs: this incident lacks db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows no_recent_deploy
 [     triage] rule out mysql_topology_unexpected: NO RUNBOOK FOUND (no runbook found; left for a human)
 [     triage] hypothesis: Unknown: the signals match no runbook; escalate to a human (30%)
-[     triage]   - database healthy (CPU under 50%, no lock waits)
 [     triage]   - no deploy in the 30 minutes before the page
 [remediation] read triage's hypothesis from shared memory (PUB-201 hypothesis (30%): Unknown: the signals match no runbook; escal...)
 [remediation] CHOSEN   escalate to a human: no confident diagnosis; no runbook fix applies
 [remediation] escalated to a human: no confident diagnosis; no runbook fix applies
-[ postmortem] postmortem stored as artifact sha256 c6ac245e8c5d
-[ postmortem] started track record of learning:024a74cc: did not fit on PUB-201
-[ postmortem] updated track record of learning:6440ab92: did not fit on PUB-201
-[ postmortem] proposed lesson: Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), no deploy in the 30 minutes before the...
-[       meko] Meko tool calls this run: 40 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 36f7cc0cf4c4
+[ postmortem] started track record of learning:1087dc64: did not fit on PUB-201
+[ postmortem] updated track record of learning:6f98964a: did not fit on PUB-201
+[ postmortem] no lesson proposed: escalated without a diagnosis (the human who resolves it writes it)
+[       meko] Meko tool calls this run: 39 (11 distinct tools)
 
 $ python3 -m incident_trail --model rules run PUB-202 --yes
 [       meko] PUB-202 opened: 502s on every proxied domain after a WAF rule deploy; edge CPU near 100% (reasoner: rules, rule engine)
 [     triage] stored 4 evidence artifacts in Meko (sha256 54f20414, 9f05fdb3, 5acde4c7, 7a9fe220)
-[     triage] signals (rules): db_healthy, recent_deploy
-[     triage] context_search -> 4 runbook, 2 learning, 6 memory
-[     triage] lesson learning:024a74cc rejected: differs: this incident lacks disk_full_in_logs, no_recent_deploy, volume_nearly_full; it shows recent_deploy
-[     triage] lesson learning:6440ab92 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs
+[     triage] signals (rules): recent_deploy
+[     triage] context_search -> 4 runbook, 2 learning, 5 memory
+[     triage] lesson learning:1087dc64 rejected: differs: this incident lacks db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full; it shows recent_deploy
+[     triage] lesson learning:6f98964a rejected: differs: this incident lacks db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs
 [     triage] rule out edge_http_cpu_percent: NO RUNBOOK FOUND (no runbook found; left for a human)
 [     triage] hypothesis: Unknown: the signals match no runbook; escalate to a human (30%)
-[     triage]   - database healthy (CPU under 50%, no lock waits)
 [     triage]   - a deploy in the 30 minutes before the page
 [remediation] read triage's hypothesis from shared memory (PUB-202 hypothesis (30%): Unknown: the signals match no runbook; escal...)
 [remediation] CHOSEN   escalate to a human: no confident diagnosis; no runbook fix applies
 [remediation] escalated to a human: no confident diagnosis; no runbook fix applies
-[ postmortem] postmortem stored as artifact sha256 b28b44dd9221
-[ postmortem] updated track record of learning:024a74cc: did not fit on PUB-202
-[ postmortem] updated track record of learning:6440ab92: did not fit on PUB-202
-[ postmortem] proposed lesson: Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), a deploy in the 30 minutes before the ...
-[       meko] Meko tool calls this run: 39 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 080ddc1b51d9
+[ postmortem] updated track record of learning:1087dc64: did not fit on PUB-202
+[ postmortem] updated track record of learning:6f98964a: did not fit on PUB-202
+[ postmortem] no lesson proposed: escalated without a diagnosis (the human who resolves it writes it)
+[       meko] Meko tool calls this run: 38 (11 distinct tools)
 
 $ python3 -m incident_trail --model rules run PUB-203 --yes
 [       meko] PUB-203 opened: HTTP 5xx across the network; proxy panics after a bot-management feature file doubled in size (reasoner: rules, rule engine)
 [     triage] stored 4 evidence artifacts in Meko (sha256 6300441b, e9b400cd, 78a024e6, 4d189cb0)
-[     triage] signals (rules): db_healthy, recent_deploy
+[     triage] signals (rules): recent_deploy
 [     triage] context_search -> 2 learning, 8 memory, 3 conversation, 2 runbook
-[     triage] lesson learning:024a74cc rejected: differs: this incident lacks disk_full_in_logs, no_recent_deploy, volume_nearly_full; it shows recent_deploy
-[     triage] lesson learning:6440ab92 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs
+[     triage] lesson learning:1087dc64 rejected: differs: this incident lacks db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full; it shows recent_deploy
+[     triage] lesson learning:6f98964a rejected: differs: this incident lacks db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs
 [     triage] rule out workers_kv_errors: NO RUNBOOK FOUND (no runbook found; left for a human)
 [     triage] hypothesis: Unknown: the signals match no runbook; escalate to a human (30%)
-[     triage]   - database healthy (CPU under 50%, no lock waits)
 [     triage]   - a deploy in the 30 minutes before the page
 [remediation] read triage's hypothesis from shared memory (PUB-203 hypothesis (30%): Unknown: the signals match no runbook; escal...)
 [remediation] CHOSEN   escalate to a human: no confident diagnosis; no runbook fix applies
 [remediation] escalated to a human: no confident diagnosis; no runbook fix applies
-[ postmortem] postmortem stored as artifact sha256 6a0687111b25
-[ postmortem] updated track record of learning:024a74cc: did not fit on PUB-203
-[ postmortem] updated track record of learning:6440ab92: did not fit on PUB-203
-[ postmortem] proposed lesson: Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), a deploy in the 30 minutes before the ...
-[       meko] Meko tool calls this run: 39 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 f5069270acf5
+[ postmortem] updated track record of learning:1087dc64: did not fit on PUB-203
+[ postmortem] updated track record of learning:6f98964a: did not fit on PUB-203
+[ postmortem] no lesson proposed: escalated without a diagnosis (the human who resolves it writes it)
+[       meko] Meko tool calls this run: 38 (11 distinct tools)
 
 $ python3 -m incident_trail --model rules scores
   lesson checks: 7 | correct accepts 0 | correct rejects 7 | wrong accepts 0 | missed accepts 0

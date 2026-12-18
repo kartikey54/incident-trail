@@ -32,7 +32,7 @@ Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](h
 | **Postgres** | The ledger on YugabyteDB YSQL, blended both ways (below). |
 | **Metrics** | `report` and the benchmark add Meko's own `datapack_metrics` (searches, context size, Meko's token-savings estimate, relevance). If the Meko server offers `track_token_usage`, every model call reports its measured tokens through it. |
 
-A full demo run makes about 510 Meko calls across 22 MCP tools, plus Meko's memory-history endpoint. `share` adds 7 more: `project_list`, `project_create`, `project_describe`, `project_add_datapack`, `project_stats`, `project_delete` and `datapack_describe`.
+A full demo run makes about 514 Meko calls across 23 MCP tools (recorded in [docs/demo-claude.txt](docs/demo-claude.txt)), plus Meko's memory-history endpoint. `share` adds 7 more: `project_list`, `project_create`, `project_describe`, `project_add_datapack`, `project_stats`, `project_delete` and `datapack_describe`.
 
 ---
 
@@ -171,10 +171,9 @@ Everything above is synthetic. To see what IncidentTrail does with incidents it 
 
 **Result (rule engine, local Meko, fresh datapack; a human approved the pool lesson from INC-101 and the disk lesson from INC-111 first)** ([docs/public-postmortems-rules.txt](docs/public-postmortems-rules.txt)):
 
-- **No wrong reuse.** On all three, both approved lessons were checked and **rejected in writing** (e.g. PUB-202: `lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs`), and each lesson's track record now says "did not fit on PUB-20x". Lesson scores: 7 checks, 0 wrong accepts, 0 missed.
-- **No made-up fix.** None of the three is a pool or disk failure, and no runbook covers them, so triage said "unknown" and remediation **escalated to a human** each time instead of rolling something back. That is the right action for a tool that only knows two families, but it is not a diagnosis: diagnosis is 0 of 3 here.
-- **What real data exposed.** The frozen detector reports `db_healthy` whenever no database metrics are present, so PUB-201, a database failover, shows "database healthy". It did not cause a wrong action (no lesson needs only that signal), but it is a detector gap that synthetic incidents hid. With `--model claude`, Claude reads the raw evidence itself and is not bound to these detectors; a Claude run of the three is not recorded yet.
-- **The lesson loop still works on them.** After each escalation the postmortem agent proposed a lesson with the incident's signature for a human to approve or reject, as for any other incident. Approving one for "global config push, CPU or 5xx everywhere, roll back the push" is exactly the reuse PUB-202 to PUB-203 would test.
+- **No wrong reuse, but a weak test of it.** On all three, both approved lessons were checked and **rejected in writing** (e.g. PUB-202: `lacks db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs`), and each lesson's track record now says "did not fit on PUB-20x": 6 checks on the three, 0 wrong accepts, 0 missed. The rule engine finds few signals in these posts, so rejecting is easy here; it shows the checks fail safe, not that they discriminate well on real data.
+- **No made-up fix, no diagnosis.** None of the three is a pool or disk failure and no runbook covers them, so triage said "unknown" and remediation **escalated to a human** each time instead of rolling something back. Diagnosis is **0 of 3**: the rule engine knows two failure families. With `--model claude`, Claude reads the raw evidence itself; a Claude run of the three is not recorded yet.
+- **Two bugs that real data found, both fixed (this commit's parent recorded them).** (1) The detector reported `db_healthy` whenever no database metrics were present, so PUB-201, a database failover, read "database healthy". It now needs a database metric. (2) After an escalation without a diagnosis, the postmortem agent still proposed a lesson whose root cause was "unknown" and whose signature was just `recent_deploy`, broad enough to fire on any deploy. It now proposes none and says the human who resolves the incident writes it. All 36 tests, including the held-out and the eight-incident sequence, pass after both changes; the held-out results above were recorded before them, with the detectors frozen.
 
 `PublicPostmortemTest` pins this (no lesson fires, the rule engine escalates, the source is hidden from the agents).
 
