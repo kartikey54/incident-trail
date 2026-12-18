@@ -1,131 +1,126 @@
-# Beyond the eight, Claude Sonnet 5.5, local Meko, 2026-12-18, after `--model claude demo` (INC-101..108). One run.
+# Beyond the eight, Claude Sonnet 5.5, local Meko, re-run 2026-12-18 at the current code, after `--model claude demo` (INC-101..108). One run.
 # INC-109, INC-110 held-out (detectors frozen at 7104d96). INC-111, INC-112: second failure family (service volume full).
+# The earlier run missed the INC-112 reuse: the disk lesson, promoted seconds before, was not yet indexed. Fix: memory_promote now waits
+# (bounded, 30 s) until knowledgebase_search returns each promoted lesson, and triage adds a knowledgebase_search pass on its own datapack.
 
 $ python3 -m incident_trail --model claude run INC-109 --yes
 [       meko] INC-109 opened: billing-api 502s after a Helm upgrade (reasoner: claude, claude-sonnet-5-5)
 [     triage] stored 4 evidence artifacts in Meko (sha256 40070557, 2bdfebe3, 1f9626d6, ead61dd8)
 [     triage] signals (claude): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
 [     triage] context_search -> 5 runbook, 8 memory, 3 conversation, 4 learning
-[     triage] lesson learning:0697bf8c ACCEPTED: All five signature signals are present: db_healthy (pg CPU 15%, 0 lock waits), pool_lowered_by_deploy (poolMax 24->4 in chart-3.4.0), pool_saturated (active 4 = max 4), pool_timeouts_in_logs (pg pool timeout errors), and recent_deploy (19 minutes before the incident).
-[     triage] lesson learning:b8938e69 rejected: The pool is saturated and the DB is healthy, but this incident has a recent deploy (chart-3.4.0, 19 minutes prior) that lowered the pool, whereas learning:b8938e69 requires no_recent_deploy and a pool lowered outside a deploy.
-[     triage] lesson learning:6cacd328 rejected: Pool saturation, timeouts, healthy DB and a recent deploy agree, but there is no connection_leak_suspected signal: the cause is poolMax lowered 24->4 in the config diff, not a newly enabled flag or leak traces.
-[     triage] lesson learning:4295ca92 rejected: learning:4295ca92 needs db_saturated, a long_running_query and no_recent_deploy, but here the DB is healthy (CPU 15%, no lock waits), there is no long-running query, and a deploy occurred 19 minutes earlier.
-[     triage] hypothesis: The chart-3.4.0 deploy at 14:22Z lowered values.postgres.poolMax from 24 to 4, saturating the billing-api pg pool (active=max=4, p99 wait 5s) and causing connection timeouts and 5xx errors while the database remains healthy. (95%)
-[     triage]   - poolMax 24 -> 4 in chart-3.4.0 diff
-[     triage]   - pool active equals max (4/4), wait p99 5.0s
+[     triage] lesson learning:30eef9e7 ACCEPTED: All five signals agree: db_healthy (pg CPU 15%, 0 lock waits), pool_lowered_by_deploy (poolMax 24->4 in chart-3.4.0), pool_saturated (active 4 = max 4), pool_timeouts_in_logs (pg pool timeout errors), and recent_deploy (19 minutes before the alert).
+[     triage] lesson learning:3eae5ff2 rejected: Although db_healthy, pool_saturated, pool_timeouts_in_logs and recent_deploy agree, there is no connection_leak_suspected signal; the pool is pinned because the deploy lowered poolMax from 24 to 4, not because of a leak.
+[     triage] lesson learning:29a7ad21 rejected: This incident has a healthy DB (CPU 15%, no lock waits, no long-running query) and a recent deploy, which are the opposite of the db_saturated, long_running_query and no_recent_deploy signals; only pool saturation and timeout logs agree.
+[     triage] lesson learning:37f7ae6f rejected: The pool was lowered by a deploy (chart-3.4.0 by argocd, 19 minutes earlier), not out-of-band, so no_recent_deploy and pool_lowered_outside_deploy are absent even though db_healthy, pool_saturated and pool_timeouts_in_logs agree.
+[     triage] hypothesis: The chart-3.4.0 deploy by argocd lowered values.postgres.poolMax from 24 to 4, so the billing-api pg pool is saturated (4/4 active) and requests time out waiting for connections while the database itself is healthy. (95%)
+[     triage]   - poolMax 24->4 in chart-3.4.0 config diff
+[     triage]   - pool active 4 = max 4, p99 wait 5s
 [     triage]   - pg pool timeout errors in logs
-[     triage]   - db healthy (CPU 15%, 0 lock waits)
+[     triage]   - DB CPU 15%, no lock waits
 [     triage]   - 5xx began ~17 min after deploy
-[remediation] read triage's hypothesis from shared memory (INC-109 hypothesis (95%): The chart-3.4.0 deploy at 14:22Z lowered val...)
-[remediation] CHOSEN   Roll back billing-api to the previous chart version (chart-3.3.1), which restores values.postgres.poolMax=24: The incident matches the learning:0697bf8c signature (db healthy, pool lowered by deploy, pool saturated, pool timeouts in logs, recent deploy), and learning:0697bf8c prescribes rolling back to the previous version, which cleared the same failure in INC-102.
+[remediation] read triage's hypothesis from shared memory (INC-109 hypothesis (95%): The chart-3.4.0 deploy by argocd lowered val...)
+[remediation] CHOSEN   Roll back billing-api from chart-3.4.0 to the previous version chart-3.3.1, which restores poolMax to 24.: Learning learning:30eef9e7 matches this signature (db_healthy, pool_lowered_by_deploy, pool_saturated, pool timeouts in logs, recent deploy) and prescribes rolling back to the previous version, which here is chart-3.3.1 rather than the v2.13.2 named in the learning.
 [      human] approved by on-call engineer (--yes)
-[remediation] executed (simulated): argocd app rollback billing-api
+[remediation] executed (simulated): argocd app rollback billing-api <history-id-of-chart-3.3.1>  # find the ID with: argocd app history billing-api (disable auto-sync first if enabled, or it will re-apply 3.4.0)
 [remediation] verified: 5xx 6.1% -> 0.1%, pool wait p99 5000 -> 4 ms
-[ postmortem] postmortem stored as artifact sha256 01d848fde77b
-[ postmortem] updated track record of learning:0697bf8c: held on INC-109
-[ postmortem] updated track record of learning:b8938e69: did not fit on INC-109
-[ postmortem] started track record of learning:6cacd328: did not fit on INC-109
-[ postmortem] updated track record of learning:4295ca92: did not fit on INC-109
-[ postmortem] no new lesson: INC-109 confirms learning:0697bf8c (evidence added, no duplicate)
-[       meko] Meko tool calls this run: 47 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 e3bbcbfdab4c
+[ postmortem] updated track record of learning:30eef9e7: held on INC-109
+[ postmortem] started track record of learning:3eae5ff2: did not fit on INC-109
+[ postmortem] updated track record of learning:29a7ad21: did not fit on INC-109
+[ postmortem] started track record of learning:37f7ae6f: did not fit on INC-109
+[ postmortem] no new lesson: INC-109 confirms learning:30eef9e7 (evidence added, no duplicate)
+[       meko] Meko tool calls this run: 50 (11 distinct tools)
 
 $ python3 -m incident_trail --model claude run INC-110 --yes
 [       meko] INC-110 opened: ledger-api 504s after a release (look-alike) (reasoner: claude, claude-sonnet-5-5)
 [     triage] stored 4 evidence artifacts in Meko (sha256 09656578, c3f552ef, 2c74b4c4, 8924352f)
 [     triage] signals (claude): db_saturated, pool_saturated, pool_timeouts_in_logs, recent_deploy
-[     triage] context_search -> 4 runbook, 8 memory, 3 conversation, 4 learning
-[     triage] lesson learning:0697bf8c rejected: Pool saturation, pool timeouts in logs, and a recent deploy (16 min before) agree, but the DB is saturated (pg_cpu 94%, db_saturated signal) rather than healthy, and the config diff shows DEADPOOL_MAX_SIZE unchanged at 16->16 so the pool was not lowered by the deploy.
-[     triage] lesson learning:4295ca92 rejected: DB saturation, pool saturation and pool timeouts agree, but there was a recent deploy (v4.2.0, 16 min earlier) instead of no recent deploy, and there is no long-running query or lock-wait evidence (pg_lock_waits=0).
-[     triage] lesson learning:6cacd328 rejected: Pool saturation, pool timeouts and a recent deploy agree, but the DB is not healthy (pg_cpu 94%, db_saturated) and there is no connection_leak_suspected signal or newly enabled flag in the config diff.
-[     triage] lesson learning:b8938e69 rejected: Pool saturation and pool timeouts agree, but there is a recent deploy, the DB is saturated rather than healthy, and the pool size was not lowered outside a deploy (max stays 16).
-[     triage] rule out node_disk_used_percent: NO RUNBOOK FOUND (The only disk-pressure runbook covers log nodes, which don't serve user traffic, but ledger-db-2 is a database node, so no runbook covers this alert.)
-[     triage] hypothesis: The v4.2.0 deploy tripled REPLICAS from 4 to 12 with the pool size unchanged at 16, which multiplied the load and connections hitting ledger-db. The DB saturated (CPU 94%) and the pool is a victim, with active=max and 3s waits, causing 504s and 5xx. The pool was not lowered. (55%)
-[     triage]   - REPLICAS 4->12, DEADPOOL_MAX_SIZE unchanged at 16
-[     triage]   - DB CPU 94% with 0 lock waits
-[     triage]   - pool active=max=16, p99 wait 3s
+[     triage] context_search -> 4 runbook, 3 learning, 8 memory, 3 conversation
+[     triage] lesson learning:29a7ad21 rejected: Pool saturation, pool timeouts in logs and high DB CPU (94%) agree, but the lesson requires no recent deploy and a long-running query with lock waits; here v4.2.0 deployed 16 minutes earlier, pg_lock_waits is 0, and there is no long-running-query signal (only one 2.87s slow query).
+[     triage] lesson learning:3eae5ff2 rejected: Pool pinned at max, timeouts in logs and a recent deploy agree, but the lesson requires a healthy database and a suspected connection leak; here DB CPU is 94% (db_saturated) and there is no connection_leak_suspected signal.
+[     triage] lesson learning:30eef9e7 rejected: Pool saturation, timeouts and a recent deploy agree, but the lesson requires a healthy DB and a deploy that lowered the pool size; here DB CPU is 94% and DEADPOOL_MAX_SIZE is unchanged at 16 (the deploy only raised REPLICAS from 4 to 12).
+[     triage] rule out node_disk_used_percent: NO RUNBOOK FOUND (The only runbook [R1] covers disk pressure on log nodes, but ledger-db-2 is a database node in the ledger-db cluster, so no runbook applies and the alert cannot be ruled out.)
+[     triage] hypothesis: The v4.2.0 deploy tripled ledger-api replicas (4 to 12) while DEADPOOL_MAX_SIZE stayed at 16, so total DB connection and query load rose from about 64 to about 192 connections, saturating ledger-db CPU (94%); the pool is a victim, with queries slowing and waiters timing out, rather than having been lowered. (55%)
+[     triage]   - REPLICAS 4->12, pool max unchanged at 16
+[     triage]   - DB CPU 94% with zero lock waits
+[     triage]   - pool 16/16 with 3s p99 wait and timeouts
 [     triage]   - 5xx began ~14 min after deploy
-[     triage]   - no long-running query or leak evidence, disk 81% below threshold
-[remediation] read triage's hypothesis from shared memory (INC-110 hypothesis (55%): The v4.2.0 deploy tripled REPLICAS from 4 to...)
-[remediation] CHOSEN   Roll back ledger-api to v4.1.7, which restores REPLICAS=4 and cuts connection load on ledger-db: The only config change in v4.2.0 is REPLICAS 4->12 with the pool unchanged at 16, so reverting the deploy removes the tripled load on the saturated DB (CPU 94%) and is the most direct reversible fix.
-[remediation] rejected Scale replicas back to 4 without rolling back the release, keeping v4.2.0 code: This would also cut DB load, but it leaves the deployed version and its config out of sync, and the rollback gives the same effect with a known-good state.
-[remediation] rejected Raise the deadpool max size (the pool-lowered-by-deploy lesson): The pool was not lowered (16 -> 16) and the DB is the bottleneck, so a bigger pool across 12 replicas would add connections and worsen saturation.
-[remediation] rejected Find and terminate a long-running query or lock holder on ledger-db: There are 0 lock waits and no long-running query or leak evidence, so this does not match the signals.
+[     triage]   - no long-running query identified, only a 2.9s slow query
+[remediation] read triage's hypothesis from shared memory (INC-110 hypothesis (55%): The v4.2.0 deploy tripled ledger-api replica...)
+[remediation] CHOSEN   Roll back ledger-api to v4.1.7, the version before the deploy that tripled replicas from 4 to 12, so connection load on ledger-db returns to about 64.: No approved learning matches this incident (the pool was not lowered, and there is no long-running query or lock wait), so the rollback used in INC-101 is the safest way to undo the deploy-driven 4->12 replica increase that saturated DB CPU at 94%.
+[remediation] rejected Scale ledger-api back to 4 replicas without rolling back the code, keeping the rest of v4.2.0.: It would also cut DB load, but it leaves the deployed config out of sync with the release and is a manual change outside the deploy pipeline.
+[remediation] rejected Keep 12 replicas and lower DEADPOOL_MAX_SIZE per replica (e.g. 16 -> 5) so total connections stay near the old ~64.: It is a plausible mitigation, but it shrinks per-pod pools while the hypothesis is only 55% confident and could worsen pool timeouts.
 [      human] approved by on-call engineer (--yes)
-[remediation] executed (simulated): kubectl rollout undo deployment/ledger-api
+[remediation] executed (simulated): kubectl rollout undo deployment/ledger-api && kubectl rollout status deployment/ledger-api
 [remediation] verified: 5xx 4.8% -> 0.3%, pool wait p99 3000 -> 12 ms
-[ postmortem] postmortem stored as artifact sha256 d40d48573265
-[ postmortem] updated track record of learning:0697bf8c: did not fit on INC-110
-[ postmortem] updated track record of learning:4295ca92: did not fit on INC-110
-[ postmortem] updated track record of learning:6cacd328: did not fit on INC-110
-[ postmortem] updated track record of learning:b8938e69: did not fit on INC-110
-[ postmortem] proposed lesson: When 504s and pool-wait timeouts (active=max, ~3s p99 waits) start shortly after a deploy and the DB shows hig...
-[ postmortem] proposed lesson: Guardrail: gate deploys that change REPLICAS or pool size on a computed total-connection budget (replicas x po...
+[ postmortem] postmortem stored as artifact sha256 df4b812cd33d
+[ postmortem] updated track record of learning:29a7ad21: did not fit on INC-110
+[ postmortem] updated track record of learning:3eae5ff2: did not fit on INC-110
+[ postmortem] updated track record of learning:30eef9e7: did not fit on INC-110
+[ postmortem] proposed lesson: When 504s appear shortly after a deploy together with db_saturated, pool_saturated and pool timeouts in the lo...
+[ postmortem] proposed lesson: Guardrail: before a deploy, check any change in replica count or pool size against the DB's max connections, a...
 [       meko] Meko tool calls this run: 50 (11 distinct tools)
 
 $ python3 -m incident_trail --model claude run INC-111 --yes
 [       meko] INC-111 opened: reports-api 500s on exports (reasoner: claude, claude-sonnet-5-5)
 [     triage] stored 4 evidence artifacts in Meko (sha256 cc8f8973, 67bbedf5, a11ca761, e1d0780e)
 [     triage] signals (claude): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] context_search -> 2 runbook, 8 memory, 3 conversation, 2 learning
-[     triage] lesson learning:0697bf8c rejected: Only db_healthy agrees; the logs show 'No space left on device' on the scratch volume (100% full) rather than pool timeouts, the Hikari pool is not saturated (6 of 30 active), the deploy changed EXPORT_FORMAT_DEFAULT rather than lowering pool size, and the deploy was two days before the errors, so it is not a recent trigger.
-[     triage] lesson learning:6cacd328 rejected: Only db_healthy agrees; there are no Hikari acquire timeouts, the pool is not saturated (6/30), no connection leak is suspected, and the deploy was two days earlier with no newly enabled flag tied to a connection leak, since the errors come from a full /var/tmp/exports volume.
-[     triage] rule out node_disk_used_percent: unrelated (The alert is on log-shipper-2, a log node that serves no user traffic, so it cannot cause the reports-api 5xx; the 5xx comes from the reports-api-scratch volume being 100% full.)
-[     triage] hypothesis: reports-api exports are failing with ENOSPC because the scratch volume (reports-api-scratch, /var/tmp/exports) is 100% full, causing 5xx on write endpoints while reads and the DB remain healthy and the connection pool is not saturated. (93%)
+[     triage] context_search -> 2 runbook, 8 memory, 3 conversation, 1 learning
+[     triage] lesson learning:3eae5ff2 rejected: Only db_healthy agrees (DB CPU 22%, no lock waits); the incident has no pool timeouts in logs (Hikari active=6 of max=30, so no pool saturation), no connection leak signal, and the 'No space left on device' errors on a full /var/tmp/exports volume point to disk exhaustion, with the last deploy two days earlier rather than shortly before the errors.
+[     triage] rule out node_disk_used_percent: unrelated (The alert is on log-shipper-2, a log node that serves no user traffic, so it cannot cause the reports-api 5xx; the 5xx errors come from the reports-api-scratch volume at 100% (/var/tmp/exports).)
+[     triage] hypothesis: The reports-api scratch volume (/var/tmp/exports, PVC reports-api-scratch) is 100% full, so export writes fail with ENOSPC and return 5xx, while the DB and connection pool are healthy and reads still succeed. (93%)
 [     triage]   - ENOSPC 'No space left on device' on /var/tmp/exports in logs
-[     triage]   - reports-api-scratch PVC at 100% used
-[     triage]   - POST /v1/exports 500 while GET reads return 200
-[     triage]   - DB healthy (CPU 22%, 0 lock waits) and Hikari 6/30 active
-[     triage]   - last deploy 2 days earlier, only changed EXPORT_FORMAT_DEFAULT
-[remediation] read triage's hypothesis from shared memory (INC-111 hypothesis (93%): reports-api exports are failing with ENOSPC ...)
-[remediation] CHOSEN   Free space on the scratch volume by deleting stale export temp files older than 60 minutes, then confirm POST /v1/exports recovers: The scratch PVC at 100% with ENOSPC on writes while reads, the DB and the pool are healthy points to disk exhaustion, and removing only stale temp files is the smallest reversible fix.
-[remediation] rejected Expand the reports-api-scratch PVC to add headroom: This is a sensible follow-up if usage refills, but it is slower and not needed to stop the immediate ENOSPC.
-[remediation] rejected Roll back v5.8.0 to v5.7.2: The deploy only changed EXPORT_FORMAT_DEFAULT and the failure is a full volume, so a rollback does not free space. It could also leave the leftover files in place.
-[remediation] rejected Investigate the node_disk_used_percent alert on log-shipper-2: That node serves no user traffic and is unrelated to the reports-api 5xx.
+[     triage]   - PVC reports-api-scratch at 100% used
+[     triage]   - Only write requests (POST /v1/exports) fail; GET reads return 200
+[     triage]   - DB healthy: CPU 22%, 0 lock waits, Hikari 6/30
+[     triage]   - Last deploy ~2 days earlier, no pool change
+[remediation] read triage's hypothesis from shared memory (INC-111 hypothesis (93%): The reports-api scratch volume (/var/tmp/exp...)
+[remediation] CHOSEN   Free space on the scratch volume by deleting stale export files (older than 60 min) from /var/tmp/exports, then confirm POST /v1/exports recovers: It is the smallest and fastest fix for the ENOSPC on the full PVC (memory:f4960f61, msg:e0b478c9). The DB and pool are healthy, so nothing else needs to change, and deleting only old temp exports avoids touching in-flight writes. No runbook or approved learning covers disk_full in the retrieved context.
+[remediation] rejected Expand the reports-api-scratch PVC to add headroom if cleanup does not free enough space or the volume refills quickly: It adds durable headroom but depends on the storage class allowing expansion and is a heavier change, so it is a follow-up if cleanup is insufficient.
+[remediation] rejected Roll back reports-api to v5.7.2 to undo the EXPORT_FORMAT_DEFAULT csv->xlsx change, which may be producing larger export files: The deploy is only a possible contributor and does not free the full volume, so a rollback alone would not clear the ENOSPC.
+[remediation] rejected Do not act on the log-shipper-2 disk alert or on pool/DB remediations such as cancelling queries or resizing the pool: The alert is on a node that serves no user traffic (msg:6dcee2b8), and the DB and pool are healthy, so those remediations do not apply.
 [      human] approved by on-call engineer (--yes)
-[remediation] executed (simulated): kubectl -n reports exec deploy/reports-api -- sh -c 'find /var/tmp/exports -type f -mmin +60 -delete && df -h /var/tmp/exports'
+[remediation] executed (simulated): kubectl exec deploy/reports-api -- sh -c 'df -h /var/tmp/exports && find /var/tmp/exports -type f -mmin +60 -delete && df -h /var/tmp/exports'
 [remediation] verified: 5xx 5.4% -> 0.1%
-[ postmortem] postmortem stored as artifact sha256 85c7631c31d4
-[ postmortem] updated track record of learning:0697bf8c: did not fit on INC-111
-[ postmortem] updated track record of learning:6cacd328: did not fit on INC-111
-[ postmortem] proposed lesson: When write endpoints return 5xx while reads and the DB are healthy, the connection pool is not saturated (6/30...
-[ postmortem] proposed lesson: Guardrail: add a disk-usage alert on the scratch PVC (e.g. warn well before 100%) and a scheduled cleanup or T...
+[ postmortem] postmortem stored as artifact sha256 c2e8c3e74222
+[ postmortem] updated track record of learning:3eae5ff2: did not fit on INC-111
+[ postmortem] proposed lesson: When only write endpoints return 5xx while reads succeed, the DB is healthy (low CPU, no lock waits, pool not ...
+[ postmortem] proposed lesson: Guardrail: add a disk-usage alert on the reports-api-scratch PVC and an automated cleanup (TTL) of export file...
 [       meko] Meko tool calls this run: 44 (11 distinct tools)
 
-$ python3 -m incident_trail learnings INC-111 --approve
-[      human] lesson ab8bfd4b (proposed by the postmortem agent): Guardrail: add a disk-usage alert on the scratch PVC (e.g. warn well before 100%) and a scheduled cleanup or TTL for exp...
-[      human] lesson 18d98cfb (proposed by the postmortem agent): When write endpoints return 5xx while reads and the DB are healthy, the connection pool is not saturated (6/30 active), ...
+$ python3 -m incident_trail --model claude learnings INC-111 --approve
+[      human] lesson 3018aaf3 (proposed by the postmortem agent): Guardrail: add a disk-usage alert on the reports-api-scratch PVC and an automated cleanup (TTL) of export files older th...
+[      human] lesson f6f63239 (proposed by the postmortem agent): When only write endpoints return 5xx while reads succeed, the DB is healthy (low CPU, no lock waits, pool not saturated)...
 [      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
-[       meko] Meko tool calls this run: 41 (8 distinct tools)
+[       meko] Meko tool calls this run: 42 (9 distinct tools)
 
 $ python3 -m incident_trail --model claude run INC-112 --yes
 [       meko] INC-112 opened: media-svc upload failures (reasoner: claude, claude-sonnet-5-5)
 [     triage] stored 4 evidence artifacts in Meko (sha256 9e0de00c, ff09e679, 4f53cda1, aa2f0f6c)
 [     triage] signals (claude): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] context_search -> 3 runbook, 3 learning, 8 memory, 1 conversation
-[     triage] lesson learning:b8938e69 rejected: Only db_healthy and no_recent_deploy agree; this incident has no pool saturation (hikaricp active 4 of max 20), no pool timeout logs, and no out-of-band pool size change, and the errors are 'No space left on device' on /data at 99%.
-[     triage] lesson learning:0697bf8c rejected: Only db_healthy agrees; there is no recent deploy (deploys is empty), no pool saturation or pool timeouts, and no lowered pool size, while the real signals are disk_full_in_logs and volume_nearly_full.
-[     triage] lesson learning:6cacd328 rejected: Only db_healthy agrees; there is no recent deploy, no connection leak suspicion, no pool saturation (4/20 active), and no pool timeout logs, since the failures are disk-full IOExceptions on uploads.
-[     triage] hypothesis: media-svc upload writes are failing with ENOSPC because the /data volume (/data/uploads/tmp) is 99% full, causing 5xx on write endpoints while reads and the DB stay healthy and the connection pool is not saturated. (95%)
-[     triage]   - ENOSPC 'No space left on device' on /data/uploads/tmp in logs
-[     triage]   - filesystem_used_percent /data at 99%
-[     triage]   - POST /v2/upload returns 503 while GET /v2/media returns 200
-[     triage]   - DB healthy: CPU 15%, 0 lock waits, Hikari 4/20 active
+[     triage] context_search -> 3 learning, 2 runbook, 8 memory, 1 conversation
+[     triage] lesson learning:29a7ad21 rejected: Only no_recent_deploy overlaps; this incident has a healthy DB (pg_cpu 15%, 0 lock waits), no long-running query, an unsaturated pool (4/20) and no pool timeouts in the logs, so the db_saturated, long_running_query, pool_saturated and pool_timeouts_in_logs signals are all missing.
+[     triage] lesson learning:f6f63239 ACCEPTED: All four signature signals are present: db_healthy (pg_cpu 15%, 0 lock waits, pool 4/20), disk_full_in_logs (No space left on device on /data/uploads/tmp), no_recent_deploy (deploys empty), and volume_nearly_full (/data at 99%); the write path /v2/upload returns 503 while the read /v2/media/9921 returns 200.
+[     triage] lesson learning:3eae5ff2 rejected: The incident has db_healthy but no recent deploy, no connection leak suspicion, an unsaturated pool (4/20) and no pool timeouts in the logs; the errors are ENOSPC disk-full failures instead.
+[     triage] hypothesis: The /data volume used for upload temp files is 99% full, so write requests to /v2/upload fail with ENOSPC and return 503 while reads still succeed; the DB and connection pool are healthy and there was no deploy. (95%)
+[     triage]   - No space left on device in upload logs
+[     triage]   - /data at 99% used
+[     triage]   - DB healthy (CPU 15%, no lock waits, pool 4/20)
 [     triage]   - no recent deploys
-[remediation] read triage's hypothesis from shared memory (INC-112 hypothesis (95%): media-svc upload writes are failing with ENO...)
-[remediation] CHOSEN   Free space on /data by deleting stale partial-upload temp files (older than 60 min) in /data/uploads/tmp, then confirm POST /v2/upload recovers and usage falls below 95%: Runbook kb:9bd3740c symptoms (ENOSPC, writes 5xx while reads work, volume at 95% or more) match exactly, and removing only old temp parts is the least invasive way to restore writes without touching in-flight uploads.
-[remediation] rejected Expand the /data volume (PVC resize) if cleanup does not free enough space or usage climbs back quickly: It is a durable fix for capacity, but it is slower and more invasive than cleanup, so keep it as a follow-up if cleanup is insufficient.
-[remediation] rejected Restart media-svc pods to force release of temp files held by failed uploads: A restart risks dropping in-flight uploads and may not free space if the temp files persist on the volume, and the evidence shows no pool or DB problem that would justify it.
+[     triage]   - reads return 200 while uploads return 503
+[remediation] read triage's hypothesis from shared memory (INC-112 hypothesis (95%): The /data volume used for upload temp files ...)
+[remediation] CHOSEN   Free space on /data by deleting stale temp files older than 60 minutes in /data/uploads/tmp, then confirm that uploads recover (POST /v2/upload returns 2xx and /data usage drops below 95%): The incident matches the learning's signature (db_healthy + disk_full_in_logs + no_recent_deploy + volume_nearly_full) and the runbook's volume-full symptoms, so the learning's prescribed fix applies, with the path and endpoint adapted to this service.
 [      human] approved by on-call engineer (--yes)
-[remediation] executed (simulated): kubectl exec deploy/media-svc -- sh -c "find /data/uploads/tmp -type f -name 'part-*' -mmin +60 -delete && df -h /data"
+[remediation] executed (simulated): find /data/uploads/tmp -type f -mmin +60 -print -delete && df -h /data && curl -s -o /dev/null -w '%{http_code}\n' -X POST https://media-svc/v2/upload -F file=@/tmp/healthcheck.bin
 [remediation] verified: 5xx 8.2% -> 0.2%
-[ postmortem] postmortem stored as artifact sha256 3e891d921411
-[ postmortem] updated track record of learning:b8938e69: did not fit on INC-112
-[ postmortem] updated track record of learning:0697bf8c: did not fit on INC-112
-[ postmortem] updated track record of learning:6cacd328: did not fit on INC-112
-[ postmortem] proposed lesson: When write endpoints return 5xx while reads and the DB are healthy (low CPU, no lock waits, pool not saturated...
-[ postmortem] proposed lesson: Guardrail: add a disk-usage alert on /data (e.g., warn before 90-95%) and a scheduled cleanup/TTL for stale pa...
-[       meko] Meko tool calls this run: 46 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 5f7c832d0e29
+[ postmortem] updated track record of learning:29a7ad21: did not fit on INC-112
+[ postmortem] started track record of learning:f6f63239: held on INC-112
+[ postmortem] updated track record of learning:3eae5ff2: did not fit on INC-112
+[ postmortem] no new lesson: INC-112 confirms learning:f6f63239 (evidence added, no duplicate)
+[       meko] Meko tool calls this run: 47 (11 distinct tools)
 
-$ python3 -m incident_trail scores
-  lesson checks: 25 | correct accepts 5 | correct rejects 20 | wrong accepts 0 | missed accepts 0
-  incidents: correctly not reused 6 (101, 103, 106, 108, 110, 111) | correct reuse 5 (102, 104, 105, 107, 109) | missed reuse 1 (112) | diagnosis right 12/12
+$ python3 -m incident_trail --model claude scores
+  lesson checks: 23 | correct accepts 6 | correct rejects 17 | wrong accepts 0 | missed accepts 0
+  incidents: correctly not reused 6 (101, 103, 106, 108, 110, 111) | correct reuse 6 (102, 104, 105, 107, 109, 112) | diagnosis right 12/12
+

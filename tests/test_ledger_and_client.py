@@ -123,3 +123,32 @@ class ClientTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PromotedLessonIndexingTest(unittest.TestCase):
+    """INC-112 (Claude run): a lesson promoted seconds earlier was not yet searchable. memory_promote now
+    waits (bounded) until knowledgebase_search returns each promoted lesson."""
+
+    def test_waits_until_promoted_lesson_is_searchable(self):
+        from incident_trail.agents import _wait_until_searchable
+
+        class Stub:
+            calls = 0
+
+            def call(self, tool, **kw):
+                self.calls += 1
+                hit = {"metadata_filters": {"source": "memory", "memory_id": "m1"}, "id": "k1", "chunk_text": "x"}
+                return {"results": [hit] if self.calls >= 3 else []}
+
+        s = Stub()
+        self.assertTrue(_wait_until_searchable(s, "dp", "c", ["m1"], ["lesson text"], timeout=10))
+        self.assertEqual(s.calls, 3)
+
+    def test_gives_up_after_timeout(self):
+        from incident_trail.agents import _wait_until_searchable
+
+        class Never:
+            def call(self, tool, **kw):
+                return {"results": []}
+
+        self.assertFalse(_wait_until_searchable(Never(), "dp", "c", ["m1"], ["t"], timeout=1.5))

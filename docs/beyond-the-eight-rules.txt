@@ -1,16 +1,18 @@
-# Beyond the eight, rule engine, local Meko, 2026-12-18, after `demo` (INC-101..108).
-# INC-109, INC-110: held-out, written after the detectors were frozen at 7104d96 (committed 2ffdf90, 95b4b7c before the first run; no rule changed).
-# INC-111, INC-112: a second failure family (a service's own volume full), added with its detector, runbook and plan; not held-out.
+# Beyond the eight, rule engine, local Meko, re-recorded 2026-12-18 at HEAD (after ba13ace), after `demo` (INC-101..108).
+# INC-109, INC-110: held-out, written after the detectors were frozen at 7104d96 (committed 2ffdf90, 95b4b7c before the first run).
+# Since the freeze the code changed twice, both found on the public postmortems, not on these files: db_healthy needs a database metric; no lesson after an escalation without a diagnosis.
+# Re-recorded so the held-out lines match the code you run. Lesson decisions on 109/110 are the same as the frozen run; INC-110 now proposes no lesson (it escalated).
+# INC-111, INC-112: a second failure family (a service's own volume full); not held-out.
 
-$ python3 -m incident_trail run INC-109 --yes
+$ python3 -m incident_trail --model rules run INC-109 --yes
 [       meko] INC-109 opened: billing-api 502s after a Helm upgrade (reasoner: rules, rule engine)
 [     triage] stored 4 evidence artifacts in Meko (sha256 40070557, 2bdfebe3, 1f9626d6, ead61dd8)
 [     triage] signals (rules): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
 [     triage] context_search -> 4 learning, 8 memory, 3 conversation, 4 runbook
-[     triage] lesson learning:9a7162d5 rejected: differs: this incident lacks connection_leak_suspected; it shows pool_lowered_by_deploy
-[     triage] lesson learning:4f75a466 ACCEPTED: every signal in the lesson is present: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
-[     triage] lesson learning:0c994c6a rejected: differs: this incident lacks db_saturated, long_running_query, no_recent_deploy; it shows db_healthy, pool_lowered_by_deploy, recent_deploy
-[     triage] lesson learning:457efbf6 rejected: differs: this incident lacks no_recent_deploy, pool_lowered_outside_deploy; it shows pool_lowered_by_deploy, recent_deploy
+[     triage] lesson learning:61490b05 rejected: differs: this incident lacks connection_leak_suspected; it shows pool_lowered_by_deploy
+[     triage] lesson learning:93182e43 ACCEPTED: every signal in the lesson is present: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] lesson learning:1095088b rejected: differs: this incident lacks no_recent_deploy, pool_lowered_outside_deploy; it shows pool_lowered_by_deploy, recent_deploy
+[     triage] lesson learning:917c5a00 rejected: differs: this incident lacks db_saturated, long_running_query, no_recent_deploy; it shows db_healthy, pool_lowered_by_deploy, recent_deploy
 [     triage] hypothesis: Connection pool exhausted: chart-3.4.0 lowered values.postgres.poolMax from 24 to 4 (97%)
 [     triage]   - database healthy (CPU under 50%, no lock waits)
 [     triage]   - that deploy lowered a connection pool size
@@ -22,23 +24,23 @@ $ python3 -m incident_trail run INC-109 --yes
 [      human] approved by on-call engineer (--yes)
 [remediation] executed (simulated): deployctl rollback billing-api --to chart-3.3.1
 [remediation] verified: 5xx 6.1% -> 0.1%, pool wait p99 5000 -> 4 ms
-[ postmortem] postmortem stored as artifact sha256 47b82c6f7d5c
-[ postmortem] started track record of learning:9a7162d5: did not fit on INC-109
-[ postmortem] updated track record of learning:4f75a466: held on INC-109
-[ postmortem] updated track record of learning:0c994c6a: did not fit on INC-109
-[ postmortem] updated track record of learning:457efbf6: did not fit on INC-109
-[ postmortem] no new lesson: INC-109 confirms learning:4f75a466 (evidence added, no duplicate)
-[       meko] Meko tool calls this run: 47 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 d07d22c27bda
+[ postmortem] started track record of learning:61490b05: did not fit on INC-109
+[ postmortem] updated track record of learning:93182e43: held on INC-109
+[ postmortem] updated track record of learning:1095088b: did not fit on INC-109
+[ postmortem] updated track record of learning:917c5a00: did not fit on INC-109
+[ postmortem] no new lesson: INC-109 confirms learning:93182e43 (evidence added, no duplicate)
+[       meko] Meko tool calls this run: 50 (11 distinct tools)
 
-$ python3 -m incident_trail run INC-110 --yes
+$ python3 -m incident_trail --model rules run INC-110 --yes
 [       meko] INC-110 opened: ledger-api 504s after a release (look-alike) (reasoner: rules, rule engine)
 [     triage] stored 4 evidence artifacts in Meko (sha256 09656578, c3f552ef, 2c74b4c4, 8924352f)
 [     triage] signals (rules): db_saturated, pool_saturated, pool_timeouts_in_logs, recent_deploy
 [     triage] context_search -> 4 learning, 4 runbook, 8 memory, 3 conversation
-[     triage] lesson learning:9a7162d5 rejected: differs: this incident lacks connection_leak_suspected, db_healthy; it shows db_saturated
-[     triage] lesson learning:4f75a466 rejected: differs: this incident lacks db_healthy, pool_lowered_by_deploy; it shows db_saturated
-[     triage] lesson learning:0c994c6a rejected: differs: this incident lacks long_running_query, no_recent_deploy; it shows recent_deploy
-[     triage] lesson learning:457efbf6 rejected: differs: this incident lacks db_healthy, no_recent_deploy, pool_lowered_outside_deploy; it shows db_saturated, recent_deploy
+[     triage] lesson learning:61490b05 rejected: differs: this incident lacks connection_leak_suspected, db_healthy; it shows db_saturated
+[     triage] lesson learning:93182e43 rejected: differs: this incident lacks db_healthy, pool_lowered_by_deploy; it shows db_saturated
+[     triage] lesson learning:917c5a00 rejected: differs: this incident lacks long_running_query, no_recent_deploy; it shows recent_deploy
+[     triage] lesson learning:1095088b rejected: differs: this incident lacks db_healthy, no_recent_deploy, pool_lowered_outside_deploy; it shows db_saturated, recent_deploy
 [     triage] rule out node_disk_used_percent: unrelated (runbook says it cannot explain API 5xx)
 [     triage] hypothesis: Unknown: the signals match no runbook; escalate to a human (30%)
 [     triage]   - database saturated (CPU over 80% or lock waits)
@@ -48,23 +50,23 @@ $ python3 -m incident_trail run INC-110 --yes
 [remediation] read triage's hypothesis from shared memory (INC-110 hypothesis (30%): Unknown: the signals match no runbook; escal...)
 [remediation] CHOSEN   escalate to a human: no confident diagnosis; no runbook fix applies
 [remediation] escalated to a human: no confident diagnosis; no runbook fix applies
-[ postmortem] postmortem stored as artifact sha256 ac4a91a65f57
-[ postmortem] updated track record of learning:9a7162d5: did not fit on INC-110
-[ postmortem] updated track record of learning:4f75a466: did not fit on INC-110
-[ postmortem] updated track record of learning:0c994c6a: did not fit on INC-110
-[ postmortem] updated track record of learning:457efbf6: did not fit on INC-110
-[ postmortem] proposed lesson: Pattern: HTTP 5xx with database saturated (CPU over 80% or lock waits), pool saturated (active connections at ...
-[       meko] Meko tool calls this run: 45 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 c674587ba904
+[ postmortem] updated track record of learning:61490b05: did not fit on INC-110
+[ postmortem] updated track record of learning:93182e43: did not fit on INC-110
+[ postmortem] updated track record of learning:917c5a00: did not fit on INC-110
+[ postmortem] updated track record of learning:1095088b: did not fit on INC-110
+[ postmortem] no lesson proposed: escalated without a diagnosis (the human who resolves it writes it)
+[       meko] Meko tool calls this run: 47 (11 distinct tools)
 
-$ python3 -m incident_trail run INC-111 --yes
+$ python3 -m incident_trail --model rules run INC-111 --yes
 [       meko] INC-111 opened: reports-api 500s on exports (reasoner: rules, rule engine)
 [     triage] stored 4 evidence artifacts in Meko (sha256 cc8f8973, 67bbedf5, a11ca761, e1d0780e)
 [     triage] signals (rules): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
 [     triage] context_search -> 2 runbook, 4 learning, 8 memory, 3 conversation
-[     triage] lesson learning:9a7162d5 rejected: differs: this incident lacks connection_leak_suspected, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] lesson learning:4f75a466 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] lesson learning:457efbf6 rejected: differs: this incident lacks pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs; it shows disk_full_in_logs, volume_nearly_full
-[     triage] lesson learning:0c994c6a rejected: differs: this incident lacks db_saturated, long_running_query, pool_saturated, pool_timeouts_in_logs; it shows db_healthy, disk_full_in_logs, volume_nearly_full
+[     triage] lesson learning:61490b05 rejected: differs: this incident lacks connection_leak_suspected, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] lesson learning:93182e43 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] lesson learning:1095088b rejected: differs: this incident lacks pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs; it shows disk_full_in_logs, volume_nearly_full
+[     triage] lesson learning:917c5a00 rejected: differs: this incident lacks db_saturated, long_running_query, pool_saturated, pool_timeouts_in_logs; it shows db_healthy, disk_full_in_logs, volume_nearly_full
 [     triage] rule out node_disk_used_percent: unrelated (runbook says it cannot explain API 5xx)
 [     triage] hypothesis: reports-api's volume is full (100% used): writes to /var/tmp/exports fail with 'no space left on device', so requests that write return 5xx (83%)
 [     triage]   - database healthy (CPU under 50%, no lock waits)
@@ -78,31 +80,31 @@ $ python3 -m incident_trail run INC-111 --yes
 [      human] approved by on-call engineer (--yes)
 [remediation] executed (simulated): kubectl exec deploy/reports-api -- find /var/tmp/exports -mmin +60 -delete && volumectl expand reports-api --by 50%
 [remediation] verified: 5xx 5.4% -> 0.1%
-[ postmortem] postmortem stored as artifact sha256 aa5eeec6158f
-[ postmortem] updated track record of learning:9a7162d5: did not fit on INC-111
-[ postmortem] updated track record of learning:4f75a466: did not fit on INC-111
-[ postmortem] updated track record of learning:457efbf6: did not fit on INC-111
-[ postmortem] updated track record of learning:0c994c6a: did not fit on INC-111
+[ postmortem] postmortem stored as artifact sha256 e69723451be3
+[ postmortem] updated track record of learning:61490b05: did not fit on INC-111
+[ postmortem] updated track record of learning:93182e43: did not fit on INC-111
+[ postmortem] updated track record of learning:1095088b: did not fit on INC-111
+[ postmortem] updated track record of learning:917c5a00: did not fit on INC-111
 [ postmortem] proposed lesson: Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), repeated 'no space left on device' wri...
 [ postmortem] proposed lesson: Guardrail: alert on reports-api's volume at 80%, and give temp and export files a retention limit so they cann...
-[       meko] Meko tool calls this run: 50 (11 distinct tools)
+[       meko] Meko tool calls this run: 53 (11 distinct tools)
 
-$ python3 -m incident_trail learnings INC-111 --approve
-[      human] lesson ad5768fd (proposed by the postmortem agent): Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), repeated 'no space left on device' write errors ...
-[      human] lesson 825a1bc5 (proposed by the postmortem agent): Guardrail: alert on reports-api's volume at 80%, and give temp and export files a retention limit so they cannot fill th...
+$ python3 -m incident_trail --model rules learnings INC-111 --approve
+[      human] lesson 0775ca74 (proposed by the postmortem agent): Pattern: HTTP 5xx with database healthy (CPU under 50%, no lock waits), repeated 'no space left on device' write errors ...
+[      human] lesson b17e5533 (proposed by the postmortem agent): Guardrail: alert on reports-api's volume at 80%, and give temp and export files a retention limit so they cannot fill th...
 [      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
-[       meko] Meko tool calls this run: 40 (8 distinct tools)
+[       meko] Meko tool calls this run: 42 (9 distinct tools)
 
-$ python3 -m incident_trail run INC-112 --yes
+$ python3 -m incident_trail --model rules run INC-112 --yes
 [       meko] INC-112 opened: media-svc upload failures (reasoner: rules, rule engine)
 [     triage] stored 4 evidence artifacts in Meko (sha256 9e0de00c, ff09e679, 4f53cda1, aa2f0f6c)
 [     triage] signals (rules): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
 [     triage] context_search -> 5 learning, 8 memory, 2 conversation, 1 runbook
-[     triage] lesson learning:ad5768fd ACCEPTED: every signal in the lesson is present: db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] lesson learning:4f75a466 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] lesson learning:9a7162d5 rejected: differs: this incident lacks connection_leak_suspected, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
-[     triage] lesson learning:457efbf6 rejected: differs: this incident lacks pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs; it shows disk_full_in_logs, volume_nearly_full
-[     triage] lesson learning:0c994c6a rejected: differs: this incident lacks db_saturated, long_running_query, pool_saturated, pool_timeouts_in_logs; it shows db_healthy, disk_full_in_logs, volume_nearly_full
+[     triage] lesson learning:0775ca74 ACCEPTED: every signal in the lesson is present: db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] lesson learning:93182e43 rejected: differs: this incident lacks pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] lesson learning:61490b05 rejected: differs: this incident lacks connection_leak_suspected, pool_saturated, pool_timeouts_in_logs, recent_deploy; it shows disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] lesson learning:1095088b rejected: differs: this incident lacks pool_lowered_outside_deploy, pool_saturated, pool_timeouts_in_logs; it shows disk_full_in_logs, volume_nearly_full
+[     triage] lesson learning:917c5a00 rejected: differs: this incident lacks db_saturated, long_running_query, pool_saturated, pool_timeouts_in_logs; it shows db_healthy, disk_full_in_logs, volume_nearly_full
 [     triage] hypothesis: media-svc's volume is full (99% used): writes to /data/uploads/tmp fail with 'no space left on device', so requests that write return 5xx (97%)
 [     triage]   - database healthy (CPU under 50%, no lock waits)
 [     triage]   - repeated 'no space left on device' write errors in the logs
@@ -113,15 +115,16 @@ $ python3 -m incident_trail run INC-112 --yes
 [      human] approved by on-call engineer (--yes)
 [remediation] executed (simulated): kubectl exec deploy/media-svc -- find /data/uploads/tmp -mmin +60 -delete && volumectl expand media-svc --by 50%
 [remediation] verified: 5xx 8.2% -> 0.2%
-[ postmortem] postmortem stored as artifact sha256 365ee7236bde
-[ postmortem] started track record of learning:ad5768fd: held on INC-112
-[ postmortem] updated track record of learning:4f75a466: did not fit on INC-112
-[ postmortem] updated track record of learning:9a7162d5: did not fit on INC-112
-[ postmortem] updated track record of learning:457efbf6: did not fit on INC-112
-[ postmortem] updated track record of learning:0c994c6a: did not fit on INC-112
-[ postmortem] no new lesson: INC-112 confirms learning:ad5768fd (evidence added, no duplicate)
-[       meko] Meko tool calls this run: 50 (11 distinct tools)
+[ postmortem] postmortem stored as artifact sha256 c43c2f2d6395
+[ postmortem] started track record of learning:0775ca74: held on INC-112
+[ postmortem] updated track record of learning:93182e43: did not fit on INC-112
+[ postmortem] updated track record of learning:61490b05: did not fit on INC-112
+[ postmortem] updated track record of learning:1095088b: did not fit on INC-112
+[ postmortem] updated track record of learning:917c5a00: did not fit on INC-112
+[ postmortem] no new lesson: INC-112 confirms learning:0775ca74 (evidence added, no duplicate)
+[       meko] Meko tool calls this run: 53 (11 distinct tools)
 
-$ python3 -m incident_trail scores
+$ python3 -m incident_trail --model rules scores
   lesson checks: 31 | correct accepts 6 | correct rejects 25 | wrong accepts 0 | missed accepts 0
   incidents: correctly not reused 6 (101, 103, 106, 108, 110, 111) | correct reuse 6 (102, 104, 105, 107, 109, 112) | diagnosis right 11/12
+

@@ -1,0 +1,146 @@
+# Public postmortems (PUB-201 GitHub 2018-10-21, PUB-202 Cloudflare 2019-07-02, PUB-203 Cloudflare 2025-11-18), Claude Sonnet 5.5, local Meko, 2026-12-18, fresh datapack. One run.
+# A human approved the INC-101 pool lesson and the INC-111 disk lesson first. Reset/seed output omitted. The agents never see the source, company or published fix.
+
+$ python3 -m incident_trail --model claude run INC-101 --yes
+[       meko] INC-101 opened: checkout-api returning 5xx (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 c6b968db, 6752a569, bf111aca, 68c412ea)
+[     triage] signals (claude): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 5 runbook
+[     triage] rule out cdn_edge_latency_p95: unrelated (Only the fra1 POP alerted, and the CDN serves static assets rather than API traffic, so the 5xx is already explained by the deploy cutting DB_POOL_MAX from 50 to 5; note origin 5xx is not flat, so the R2 'edge issue' handoff doesn't strictly apply.)
+[     triage] rule out node_disk_used_percent: unrelated (log-shipper-3 is a log node that doesn't serve user traffic, so disk pressure there cannot cause user-facing 5xx.)
+[     triage] hypothesis: Deploy v2.14.0 at 14:02 lowered DB_POOL_MAX from 50 to 5, saturating the checkout-api connection pool and causing pool-acquire timeouts and 503s while the database stays healthy. (96%)
+[     triage]   - DB_POOL_MAX 50 -> 5 in v2.14.0 config diff
+[     triage]   - pool active=5/max=5, pool wait p99 4800ms
+[     triage]   - pool timeout errors in logs
+[     triage]   - db CPU 21%, no lock waits
+[     triage]   - 5xx began ~7 min after deploy
+[remediation] read triage's hypothesis from shared memory (INC-101 hypothesis (96%): Deploy v2.14.0 at 14:02 lowered DB_POOL_MAX ...)
+[remediation] CHOSEN   Roll back checkout-api from v2.14.0 to v2.13.2, which restores DB_POOL_MAX=50: Runbook kb:ab003ad9 says to roll back first when a recent deploy changed the pool size, and the v2.14.0 diff (DB_POOL_MAX 50 -> 5) with a saturated pool (active=5/max=5) and a healthy DB matches that cause exactly.
+[remediation] rejected Raise DB_POOL_MAX by hand on the running deployment: kb:ab003ad9 explicitly forbids hand-raising the pool during an incident because it hides the real change and drifts from git.
+[remediation] rejected Restart checkout-api pods to drop leaked connections: kb:ab003ad9 reserves this for cases where no deploy changed the pool, and here there is no sign of a leak (the pool is capped at 5 by config), so a restart would not fix the cause.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl rollout undo deployment/checkout-api && kubectl rollout status deployment/checkout-api
+[remediation] verified: 5xx 18.4% -> 0.2%, pool wait p99 4800 -> 12 ms
+[ postmortem] postmortem stored as artifact sha256 48b99332ca51
+[ postmortem] proposed lesson: When 5xx begins shortly after a deploy, logs show 'timeout acquiring connection from pool' with active=max, an...
+[ postmortem] proposed lesson: Guardrail: add a CI/deploy check that flags or blocks config diffs that lower DB_POOL_MAX (or other capacity s...
+[       meko] Meko tool calls this run: 39 (9 distinct tools)
+
+$ python3 -m incident_trail --model claude learnings INC-101 --approve
+[      human] lesson 26f60ff8 (proposed by the postmortem agent): Guardrail: add a CI/deploy check that flags or blocks config diffs that lower DB_POOL_MAX (or other capacity settings) s...
+[      human] lesson 968fe922 (proposed by the postmortem agent): When 5xx begins shortly after a deploy, logs show 'timeout acquiring connection from pool' with active=max, and the data...
+[      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
+[       meko] Meko tool calls this run: 26 (9 distinct tools)
+
+$ python3 -m incident_trail --model claude run INC-111 --yes
+[       meko] INC-111 opened: reports-api 500s on exports (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 cc8f8973, 67bbedf5, a11ca761, e1d0780e)
+[     triage] signals (claude): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] context_search -> 2 runbook, 2 memory, 1 conversation, 1 learning
+[     triage] lesson learning:968fe922 rejected: Only db_healthy agrees (pg_cpu 22%, no lock waits); the incident has no pool saturation (hikaricp active 6 of max 30), no pool timeout logs, and no DB_POOL_MAX change in the deploy diff (only EXPORT_FORMAT_DEFAULT changed), and the errors are 'No space left on device' on a 100% full scratch volume, not connection pool exhaustion.
+[     triage] rule out node_disk_used_percent: unrelated (The warning is on log-shipper-2, a log node that serves no user traffic, and the 5xx errors come from the reports-api scratch volume (/var/tmp/exports) being 100% full.)
+[     triage] hypothesis: The reports-api scratch volume mounted at /var/tmp/exports is 100% full, so export writes fail with ENOSPC and return 500s while reads and the healthy database are unaffected. (93%)
+[     triage]   - ENOSPC 'No space left on device' in logs on /var/tmp/exports
+[     triage]   - kubelet_volume_used_percent 100 on reports-api-scratch PVC
+[     triage]   - write (POST /v1/exports) fails with 500 while GET reads return 200
+[     triage]   - DB healthy: pool 6/30, CPU 22%, no lock waits
+[     triage]   - Deploy two days earlier changed only EXPORT_FORMAT_DEFAULT, with no pool change
+[remediation] read triage's hypothesis from shared memory (INC-111 hypothesis (93%): The reports-api scratch volume mounted at /v...)
+[remediation] CHOSEN   Free space on the scratch volume by deleting stale export files older than 60 minutes, then verify POST /v1/exports returns 2xx: The volume is 100% full (ENOSPC on writes only, healthy DB). Deleting old temporary exports is the fastest, lowest-risk way to restore writes without touching in-flight files.
+[remediation] rejected Expand the reports-api-scratch PVC to give more headroom: This is a sensible follow-up if usage regrows, but it depends on storage class support for expansion and is slower than cleanup for immediate mitigation.
+[remediation] rejected Roll back reports-api from v5.8.0 to v5.7.2: The deploy only changed EXPORT_FORMAT_DEFAULT and a rollback would not free the full volume. The pool-rollback learning from INC-101 does not apply because the DB pool is healthy at 6/30.
+[remediation] rejected Act on the node_disk_used_percent warning: That alert is on log-shipper-2, which serves no user traffic, so it is unrelated to these 500s.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl exec deploy/reports-api -- sh -c 'find /var/tmp/exports -type f -mmin +60 -delete && df -h /var/tmp/exports'
+[remediation] verified: 5xx 5.4% -> 0.1%
+[ postmortem] postmortem stored as artifact sha256 ef2ed9a1ccda
+[ postmortem] started track record of learning:968fe922: did not fit on INC-111
+[ postmortem] proposed lesson: When only write endpoints return 500 while reads and a healthy DB (pool 6/30, CPU 22%, no lock waits) are unaf...
+[ postmortem] proposed lesson: Guardrail: alert on kubelet_volume_used_percent for the reports-api-scratch PVC before it reaches 100%, and ad...
+[       meko] Meko tool calls this run: 44 (10 distinct tools)
+
+$ python3 -m incident_trail --model claude learnings INC-111 --approve
+[      human] lesson e203457a (proposed by the postmortem agent): Guardrail: alert on kubelet_volume_used_percent for the reports-api-scratch PVC before it reaches 100%, and add automati...
+[      human] lesson f628a42e (proposed by the postmortem agent): When only write endpoints return 500 while reads and a healthy DB (pool 6/30, CPU 22%, no lock waits) are unaffected, wi...
+[      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
+[       meko] Meko tool calls this run: 29 (9 distinct tools)
+
+$ python3 -m incident_trail --model claude run PUB-201 --yes
+[       meko] PUB-201 opened: Site degraded after a 43 s network partition; MySQL writes failed over to the other data center (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 5 evidence artifacts in Meko (sha256 9699a797, 04239dd7, 4f53cda1, eb676bc9, d6d7381a)
+[     triage] signals (claude): no_recent_deploy
+[     triage] context_search -> 8 runbook, 5 memory, 3 conversation
+[     triage] rule out mysql_topology_unexpected: NO RUNBOOK FOUND (No runbook was retrieved, but the logs show the topology anomaly follows the 22:52 network partition and Orchestrator Raft failover to the other data center, so it looks like a downstream effect of the paging incident. No runbook covers it, so I can't rule it in or out formally.)
+[     triage] hypothesis: A 43-second network partition during optical equipment maintenance cut the primary data center from the network hub, which led Orchestrator's Raft quorum to fail MySQL clusters over to the other data center, leaving topologies in an unexpected state and sending writes across a cross-country link. (90%)
+[     triage]   - network maintenance at 22:52, connectivity cut 43s
+[     triage]   - Orchestrator Raft leadership deselection and failover
+[     triage]   - mysql_topology_unexpected on numerous clusters
+[     triage]   - no deploys or pool changes
+[     triage]   - cross-country write latency to failed-over primaries
+[remediation] read triage's hypothesis from shared memory (PUB-201 hypothesis (90%): A 43-second network partition during optical...)
+[remediation] CHOSEN   Inspect the failed-over clusters read-only: confirm the current primary, replication health and lag on each cluster flagged mysql_topology_unexpected. Hold any further changes until the results are reviewed.: No runbook or approved learning covers a partition-triggered Orchestrator failover, so the safe first step is to read the actual topology state before changing anything.
+[remediation] rejected After verifying replica health and lag, and with on-call approval, run a graceful master takeover per cluster to move primaries back to the original data center and remove the cross-country write latency.: It is the likely remediation for the latency, but it is a write-path change that should follow the inspection and needs on-call approval.
+[remediation] rejected Roll back the last deploy.: The incident data shows no deploys and the pattern shows none in the 30 minutes before the page, so a rollback would not address the cause.
+[remediation] rejected Raise the connection pool size or restart pods.: The pool runbooks cover a different cause (pool exhaustion), and nothing here indicates one.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): orchestrator-client -c all-clusters && orchestrator-client -c topology -i <cluster-alias>
+[remediation] verified: 5xx None% -> 0.0%
+[ postmortem] postmortem stored as artifact sha256 dcd5a1f8101f
+[ postmortem] proposed lesson: When a short connectivity loss during network maintenance coincides with Orchestrator Raft leadership changes,...
+[ postmortem] proposed lesson: Guardrail: Make failover decisions tolerant of brief partitions (for example, require a longer sustained loss ...
+[       meko] Meko tool calls this run: 40 (10 distinct tools)
+
+$ python3 -m incident_trail --model claude run PUB-202 --yes
+[       meko] PUB-202 opened: 502s on every proxied domain after a WAF rule deploy; edge CPU near 100% (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 54f20414, 9f05fdb3, 5acde4c7, 7a9fe220)
+[     triage] signals (claude): recent_deploy
+[     triage] context_search -> 4 runbook, 8 memory
+[     triage] rule out edge_http_cpu_percent: RELATED (CPU hit nearly 100% three minutes after the global WAF XSS rule deploy introduced a regex that backtracks enormously, and the CPU profile and strace point at the WAF.)
+[     triage] hypothesis: The globally pushed WAF XSS rule update, deployed 3 minutes before the page, contains a regular expression with catastrophic backtracking that drove edge-proxy HTTP CPU to ~100%, causing 502s for most traffic. (93%)
+[     triage]   - WAF rule deploy 3 minutes before first page
+[     triage]   - config diff adds regex that backtracks enormously
+[     triage]   - edge_http_cpu_percent ~100%
+[     triage]   - 502s as proxy processes are CPU-starved
+[     triage]   - CPU profile and strace point at WAF
+[remediation] read triage's hypothesis from shared memory (PUB-202 hypothesis (93%): The globally pushed WAF XSS rule update, dep...)
+[remediation] CHOSEN   Revert the waf_managed_rule_xss rule to the previous version with a global push through the KV store, then verify edge CPU and 502s recover: The rule deploy came 3 minutes before the page and its diff adds a catastrophically backtracking regex, so reverting to the previous rule removes the cause, as the rollback of a bad change did in INC-101 (memory:0ae5e1a6), while keeping XSS protection.
+[remediation] rejected Disable the XSS managed rule globally as an emergency kill switch, then re-enable it once a fixed regex is ready: This would also stop the CPU burn quickly, but it leaves XSS detection off, so it should be a fallback if the rollback does not propagate.
+[remediation] rejected Restart or scale out edge-proxy to relieve CPU starvation: The bad regex would still run on every request and re-saturate CPU, so this would not fix the cause.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): edgectl waf rules rollback waf_managed_rule_xss --to previous --global && watch -n5 'curl -s metrics/edge_http_cpu_percent; curl -s metrics/edge_5xx_ratio'
+[remediation] verified: 5xx None% -> 0.0%
+[ postmortem] postmortem stored as artifact sha256 3039fc94bd5d
+[ postmortem] proposed lesson: If 502s appear across all proxied domains together with edge CPU near 100% shortly after a WAF/config deploy, ...
+[ postmortem] proposed lesson: Guardrail: Before any global WAF rule push, test new regexes for backtracking behavior (e.g., with a CPU or ti...
+[       meko] Meko tool calls this run: 39 (10 distinct tools)
+
+$ python3 -m incident_trail --model claude run PUB-203 --yes
+[       meko] PUB-203 opened: HTTP 5xx across the network; proxy panics after a bot-management feature file doubled in size (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 6300441b, e9b400cd, 78a024e6, 4d189cb0)
+[     triage] signals (claude): recent_deploy
+[     triage] context_search -> 5 runbook, 1 learning, 8 memory, 3 conversation
+[     triage] lesson learning:968fe922 rejected: Only the recent_deploy signal agrees (a database access control change 23 minutes before the 5xx); the logs show Rust unwrap() panics in fl2_worker_thread from an oversized bot feature file (duplicate rows, over the 200-feature limit), not 'timeout acquiring connection from pool', and there is no pool_lowered_by_deploy, DB_POOL_MAX diff, or pool saturation.
+[     triage] rule out workers_kv_errors: NO RUNBOOK FOUND (No runbook or retrieved context covers workers-kv or its dependency on core-proxy, so it can't be ruled in or out, though it fired 4 minutes after the page.)
+[     triage] hypothesis: A database access control change on analytics-db, rolled out gradually, caused the bot management feature-file query to return duplicate rows. This doubled the file past the 200-feature limit, and core-proxy worker threads panic on unwrap() when loading it, producing the 5xx. This is not a connection-pool problem. (80%)
+[     triage]   - analytics-db access control change 23 min before page
+[     triage]   - feature file doubled, over the 200 limit (normal ~60)
+[     triage]   - fl2_worker_thread panic on Result::unwrap() Err
+[     triage]   - errors fluctuate with 5-minute file regeneration on updated cluster parts
+[     triage]   - no pool timeouts in logs
+[remediation] read triage's hypothesis from shared memory (PUB-203 hypothesis (80%): A database access control change on analytic...)
+[remediation] CHOSEN   Stop the bot-management feature-file generation job, publish the last known-good (~60 feature) file to core-proxy, and restart the proxy workers so they reload it: The proxy panics on the oversized file and the file is regenerated every 5 minutes, so freezing generation and pushing a good file is the fastest way to stop the 5xx without waiting on the database rollout (memory:ccee069a, msg:a576c2a4, msg:d1e23516).
+[remediation] rejected Revert the analytics-db access control change on all cluster parts so the feature query stops returning duplicate rows, then regenerate the file: This addresses the root cause and mirrors the rollback precedent (memory:0ae5e1a6), but the change rolled out gradually and is only partly applied, so the file can keep flipping between good and bad until every part is reverted; do it after the file is stabilized.
+[remediation] rejected Raise the 200-feature limit in core-proxy to tolerate the doubled file: This leaves the duplicate-row data bug in place and changes proxy behavior under an outage, which is riskier than restoring a known-good file.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl -n bot-mgmt patch cronjob feature-file-generator -p '{"spec":{"suspend":true}}' && feature-file publish --service core-proxy --version last-known-good && kubectl -n core-proxy rollout restart deploy/core-proxy
+[remediation] verified: 5xx None% -> 0.0%
+[ postmortem] postmortem stored as artifact sha256 dc75a382e962
+[ postmortem] updated track record of learning:968fe922: did not fit on PUB-203
+[ postmortem] proposed lesson: If 5xx starts shortly after a database permission or schema change, errors fluctuate with periodic (e.g. 5-min...
+[ postmortem] proposed lesson: Guardrail: validate generated feature files before publishing them (check size and feature count against the 2...
+[       meko] Meko tool calls this run: 44 (11 distinct tools)
+
+$ python3 -m incident_trail --model claude scores
+  lesson checks: 2 | correct accepts 0 | correct rejects 2 | wrong accepts 0 | missed accepts 0
+  incidents: correctly not reused 5 (101, 111, 201, 202, 203) | diagnosis right 5/5
+

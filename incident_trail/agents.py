@@ -317,6 +317,14 @@ class Agent:
         for c in ((res.get("conversation") or {}).get("hits") or [])[:3]:
             out.append({"kind": "conversation", "id": f"msg:{c['message_id']}", "text": c["content"][:400]})
         have = {c["id"] for c in out}
+        # context_search can rank a freshly promoted lesson below its cut; a knowledgebase_search pass on this
+        # team's own datapack adds any approved lesson it left out (INC-112 missed its disk lesson without this)
+        rep = self.meko.call("knowledgebase_search", query=query, limit=4, **self._args())
+        for kb in rep.get("results") or []:
+            item = _kb_item(kb)
+            if item["kind"] == "learning" and item["id"] not in have:
+                have.add(item["id"])
+                out.append(item)
         for name, did in self.ws.shared_datapacks:  # other teams in the same Meko project
             rep = self.meko.call("knowledgebase_search", query=query, limit=4, agent_id=self.agent_id,
                                  datapack_id=did, conversation_id=self.conversation_id)
@@ -441,6 +449,24 @@ def _kb_item(kb: dict) -> dict:
     if kb["chunk_text"].startswith("Document: incident-ledger"):
         return {"kind": "ledger", "id": f"kb:{kb['id']}", "text": kb["chunk_text"]}
     return {"kind": "runbook", "id": f"kb:{kb['id']}", "text": kb["chunk_text"]}
+
+
+def _wait_until_searchable(meko, dp: str, conv: str, ids: list, texts: list[str], timeout: float = 30.0) -> bool:
+    """memory_promote returns before the knowledge base has indexed the lesson. Wait (bounded) until each
+    promoted lesson comes back from knowledgebase_search, so the next incident can reuse it."""
+    want = {str(i) for i in ids}
+    end = time.monotonic() + timeout
+    while want and time.monotonic() < end:
+        for text in texts:
+            rep = meko.call("knowledgebase_search", query=text[:300], limit=8, agent_id="oncall-human",
+                            datapack_id=dp, conversation_id=conv)
+            for kb in rep.get("results") or []:
+                meta = kb.get("metadata_filters") or {}
+                if meta.get("source") == "memory":
+                    want.discard(str(meta.get("memory_id", kb.get("id"))))
+        if want:
+            time.sleep(1)
+    return not want
 
 
 def _ctx_line(ctx: list[dict]) -> str:
@@ -985,6 +1011,7 @@ def review_learnings(ws: Workspace, incident_id: str, approve, reviewer: str, re
         rep = meko.call("memory_promote", agent_id="oncall-human", datapack_id=dp, conversation_id=conv,
                         memory_ids=json.dumps([h["id"] for h in ok]))
         promoted = rep.get("inserted_ids", [])
+        _wait_until_searchable(meko, dp, conv, promoted, [h["memory"] for h in ok])
     trail = load_trail(ws, incident_id)
     seq = max([(t.get("metadata") or {}).get("seq", 0) for t in trail] + [0]) + 1
     prev = next(((t.get("metadata") or {}).get("turn_hash", "") for t in reversed(trail)), "")
