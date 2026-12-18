@@ -57,8 +57,18 @@ def say(who: str, text: str) -> None:
     print(f"{paint(f'[{who:>11}]', who)} {text}", flush=True)
 
 
+def incident_dirs() -> list[Path]:
+    """Bundled incidents, the held-out set, then your own folders (INCIDENT_TRAIL_INCIDENTS, ':'-separated)."""
+    extra = [Path(d).expanduser() for d in os.environ.get("INCIDENT_TRAIL_INCIDENTS", "").split(os.pathsep) if d]
+    return [DATA / "incidents", DATA / "held-out", *extra]
+
+
 def load_incident(incident_id: str) -> dict:
-    return json.loads((DATA / "incidents" / f"{incident_id}.json").read_text())
+    for d in incident_dirs():
+        f = d / f"{incident_id}.json"
+        if f.is_file():
+            return json.loads(f.read_text())
+    raise SystemExit(f"No {incident_id}.json in " + ", ".join(str(d) for d in incident_dirs()))
 
 
 class SetupError(RuntimeError):

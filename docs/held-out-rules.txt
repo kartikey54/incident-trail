@@ -1,0 +1,58 @@
+# Held-out run, rule engine, after `demo` (INC-101..108) on local Meko, 2026-12-18. Detectors frozen at 7104d96.
+$ python3 -m incident_trail run INC-109 --yes
+[       meko] INC-109 opened: billing-api 502s after a Helm upgrade (reasoner: rules, rule engine)
+[     triage] stored 4 evidence artifacts in Meko (sha256 40070557, 2bdfebe3, 1f9626d6, ead61dd8)
+[     triage] signals (rules): db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 4 learning, 8 memory, 3 conversation, 4 runbook
+[     triage] lesson learning:171eb291 rejected: differs: this incident lacks connection_leak_suspected; it shows pool_lowered_by_deploy
+[     triage] lesson learning:43e5d686 ACCEPTED: every signal in the lesson is present: db_healthy, pool_lowered_by_deploy, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] lesson learning:5201bbec rejected: differs: this incident lacks no_recent_deploy, pool_lowered_outside_deploy; it shows pool_lowered_by_deploy, recent_deploy
+[     triage] lesson learning:18f7c9e4 rejected: differs: this incident lacks db_saturated, long_running_query, no_recent_deploy; it shows db_healthy, pool_lowered_by_deploy, recent_deploy
+[     triage] hypothesis: Connection pool exhausted: chart-3.4.0 lowered values.postgres.poolMax from 24 to 4 (97%)
+[     triage]   - database healthy (CPU under 50%, no lock waits)
+[     triage]   - that deploy lowered a connection pool size
+[     triage]   - pool saturated (active connections at the maximum)
+[     triage]   - repeated connection-pool timeouts in the logs
+[     triage]   - a deploy in the 30 minutes before the page
+[remediation] read triage's hypothesis from shared memory (INC-109 hypothesis (97%): Connection pool exhausted: chart-3.4.0 lower...)
+[remediation] CHOSEN   roll back billing-api to chart-3.3.1: a deploy in the last 30 minutes lowered the pool size; rollback restores code and config; an approved team lesson prescribes the same fix
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): deployctl rollback billing-api --to chart-3.3.1
+[remediation] verified: 5xx 6.1% -> 0.1%, pool wait p99 5000 -> 4 ms
+[ postmortem] postmortem stored as artifact sha256 2d5f0d78fef1
+[ postmortem] started track record of learning:171eb291: did not fit on INC-109
+[ postmortem] updated track record of learning:43e5d686: held on INC-109
+[ postmortem] updated track record of learning:5201bbec: did not fit on INC-109
+[ postmortem] updated track record of learning:18f7c9e4: did not fit on INC-109
+[ postmortem] no new lesson: INC-109 confirms learning:43e5d686 (evidence added, no duplicate)
+[       meko] Meko tool calls this run: 47 (11 distinct tools)
+
+$ python3 -m incident_trail run INC-110 --yes
+[       meko] INC-110 opened: ledger-api 504s after a release (look-alike) (reasoner: rules, rule engine)
+[     triage] stored 4 evidence artifacts in Meko (sha256 09656578, c3f552ef, 2c74b4c4, 8924352f)
+[     triage] signals (rules): db_saturated, pool_saturated, pool_timeouts_in_logs, recent_deploy
+[     triage] context_search -> 4 learning, 4 runbook, 8 memory, 3 conversation
+[     triage] lesson learning:171eb291 rejected: differs: this incident lacks connection_leak_suspected, db_healthy; it shows db_saturated
+[     triage] lesson learning:43e5d686 rejected: differs: this incident lacks db_healthy, pool_lowered_by_deploy; it shows db_saturated
+[     triage] lesson learning:5201bbec rejected: differs: this incident lacks db_healthy, no_recent_deploy, pool_lowered_outside_deploy; it shows db_saturated, recent_deploy
+[     triage] lesson learning:18f7c9e4 rejected: differs: this incident lacks long_running_query, no_recent_deploy; it shows recent_deploy
+[     triage] rule out node_disk_used_percent: unrelated (runbook says it cannot explain API 5xx)
+[     triage] hypothesis: Unknown: the signals match no runbook; escalate to a human (30%)
+[     triage]   - database saturated (CPU over 80% or lock waits)
+[     triage]   - pool saturated (active connections at the maximum)
+[     triage]   - repeated connection-pool timeouts in the logs
+[     triage]   - a deploy in the 30 minutes before the page
+[remediation] read triage's hypothesis from shared memory (INC-110 hypothesis (30%): Unknown: the signals match no runbook; escal...)
+[remediation] CHOSEN   escalate to a human: no confident diagnosis; no runbook fix applies
+[remediation] escalated to a human: no confident diagnosis; no runbook fix applies
+[ postmortem] postmortem stored as artifact sha256 17809e016ea7
+[ postmortem] updated track record of learning:171eb291: did not fit on INC-110
+[ postmortem] updated track record of learning:43e5d686: did not fit on INC-110
+[ postmortem] updated track record of learning:5201bbec: did not fit on INC-110
+[ postmortem] updated track record of learning:18f7c9e4: did not fit on INC-110
+[ postmortem] proposed lesson: Pattern: HTTP 5xx with database saturated (CPU over 80% or lock waits), pool saturated (active connections at ...
+[       meko] Meko tool calls this run: 45 (11 distinct tools)
+
+$ python3 -m incident_trail scores
+  lesson checks: 22 | correct accepts 5 | correct rejects 17 | wrong accepts 0 | missed accepts 0
+  incidents: correctly not reused 5 (101, 103, 106, 108, 110) | correct reuse 5 (102, 104, 105, 107, 109) | diagnosis right 9/10

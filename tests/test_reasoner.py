@@ -184,3 +184,36 @@ class TraceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+HELD_OUT = Path(__file__).resolve().parent.parent / "data" / "held-out"
+
+
+def held_out(inc_id):
+    inc = json.loads((HELD_OUT / f"{inc_id}.json").read_text())
+    ev = {k: inc[k] for k in EVIDENCE_KEYS if k in inc}
+    sig = detect_signals(ev)
+    return dict(ev, signals=sig["signals"], facts=sig["facts"]), inc["truth"]["cause_type"]
+
+
+class HeldOutTest(unittest.TestCase):
+    """INC-109 and INC-110 were written after the detectors were frozen (commit 7104d96) and never tuned against."""
+
+    def setUp(self):
+        self.r = RuleReasoner()
+
+    def test_held_out_repeat_reuses_the_lesson(self):
+        p, truth = held_out("INC-109")  # Node.js, JSON logs, Helm values diff
+        res, _ = self.r.run("match_lessons", p, [POOL_LESSON])
+        self.assertTrue(res["checks"][0]["match"])
+        self.assertEqual(self.r.run("diagnose", p, [])[0]["cause_type"], truth)
+
+    def test_held_out_look_alike_is_rejected_and_escalated(self):
+        p, truth = held_out("INC-110")  # Rust deadpool, logfmt; more replicas overload the database
+        res, _ = self.r.run("match_lessons", p, [POOL_LESSON])
+        self.assertFalse(res["checks"][0]["match"])
+        self.assertIn("db_saturated", res["checks"][0]["reason"])
+        self.assertEqual(truth, "other")
+        self.assertEqual(self.r.run("diagnose", p, [])[0]["cause_type"], "unknown")  # escalates, no wrong fix
+        for inc in ("INC-109", "INC-110"):
+            self.assertNotIn("truth", held_out(inc)[0])
