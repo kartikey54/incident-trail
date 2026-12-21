@@ -754,7 +754,8 @@ class Remediation(Agent):
         self.remember(f"{inc['id']} outcome: {chosen['action']} fixed it. 5xx {before.get('origin_5xx_percent')}% -> "
                       f"{a['origin_5xx_percent']}%. Approved by {who}.", "outcome", action=chosen["action"])
         say("remediation", f"executed (simulated): {chosen['command']}")
-        say("remediation", f"verified: 5xx {before.get('origin_5xx_percent')}% -> {a['origin_5xx_percent']}%"
+        sim = " (simulated after-fix numbers; nothing was changed)" if "simulated" in str(a.get("note", "")) else ""
+        say("remediation", f"verified{sim}: 5xx {before.get('origin_5xx_percent')}% -> {a['origin_5xx_percent']}%"
                            + (f", pool wait p99 {before.get('pool_wait_p99_ms')} -> {a['pool_wait_p99_ms']} ms" if pool_txt else ""))
 
 

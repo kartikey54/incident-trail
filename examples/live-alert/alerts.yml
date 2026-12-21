@@ -1,0 +1,18 @@
+groups:
+  - name: exports-api
+    rules:
+      - alert: VolumeAlmostFull
+        expr: exports_volume_used_percent > 85
+        for: 10s
+        labels: {severity: warning, service: exports-api}
+        annotations:
+          summary: 'exports-api scratch volume {{ $value | printf "%.0f" }}% used'
+          value: '{{ $value | printf "%.0f" }}%'
+      - alert: HighErrorRate
+        expr: exports_http_5xx_percent > 2
+        for: 15s
+        labels: {severity: critical, service: exports-api}
+        annotations:
+          summary: '5xx above 2% for 15s'
+          description: 'exports-api 5xx rate is {{ $value | printf "%.1f" }}% (threshold 2%)'
+          value: '{{ $value | printf "%.1f" }}%'

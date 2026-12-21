@@ -37,6 +37,12 @@ jobs:
         run: |
           python3 -m incident_trail replay INC-106 --html audit-INC-106.html
           python3 -m incident_trail scores
+      - name: live alert (real Prometheus and Alertmanager in Docker, webhook into `receive`, rule engine)
+        env:
+          RECEIVER_HOST: 0.0.0.0
+        run: |
+          examples/live-alert/run.sh | tee live-alert.txt
+          grep -q "volume is full" live-alert.txt
       - name: tests (unit + end-to-end against the running Meko)
         run: python3 -m unittest discover -s tests -v
       - uses: actions/upload-artifact@v4

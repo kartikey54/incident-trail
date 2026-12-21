@@ -18,6 +18,8 @@
   python3 -m incident_trail share                  two teams, two datapacks, one Meko project: team B reuses team A's lesson
   python3 -m incident_trail ingest alert.json [--logs f] [--metrics f] [--run --yes]
                                                    Alertmanager webhook payload -> incident file (and run it)
+  python3 -m incident_trail receive --metrics-url URL --logs-cmd CMD [--run --yes]
+                                                   live webhook receiver for Alertmanager (examples/live-alert)
   python3 -m incident_trail reset
 """
 
@@ -420,6 +422,18 @@ def main(argv: list[str] | None = None) -> None:
                                   "else .incident-trail/incoming)")
     ig.add_argument("--run", action="store_true", help="run the three agents on it right away")
     ig.add_argument("--yes", action="store_true"); ig.add_argument("--approver", default="on-call engineer")
+    rc = sub.add_parser("receive", help="listen for Alertmanager webhooks; each firing one becomes an incident, "
+                                        "with the service's scrape and logs taken when it arrived")
+    rc.add_argument("--host", default="127.0.0.1"); rc.add_argument("--port", type=int, default=9095)
+    rc.add_argument("--metrics-url", action="append", default=[], help="Prometheus text endpoint to scrape (repeatable)")
+    rc.add_argument("--logs-cmd", help="command that prints the service's recent log lines")
+    rc.add_argument("--log-lines", type=int, default=60, help="keep this many last log lines (default 60)")
+    rc.add_argument("--service", help="service name when the alerts carry no service label")
+    rc.add_argument("--out", help="folder for webhooks, scrapes, logs and incident files (default .incident-trail/incoming)")
+    rc.add_argument("--once", action="store_true", help="exit after the first firing notification")
+    rc.add_argument("--timeout", type=float, default=0, help="with --once: give up after this many seconds (0 = never)")
+    rc.add_argument("--run", action="store_true", help="run the three agents on each incident")
+    rc.add_argument("--yes", action="store_true"); rc.add_argument("--approver", default="on-call engineer")
     a = ap.parse_args(argv)
 
     try:
@@ -451,7 +465,49 @@ def ingest(a) -> str:
     return inc["id"]
 
 
+def receive(a) -> None:
+    import queue
+    import threading
+    from .receive import handle, make_server
+    out = Path(a.out or Path(os.environ.get("INCIDENT_TRAIL_HOME", ".incident-trail")) / "incoming").expanduser()
+    extra = [d for d in os.environ.get("INCIDENT_TRAIL_INCIDENTS", "").split(os.pathsep) if d]
+    if str(out) not in extra:
+        os.environ["INCIDENT_TRAIL_INCIDENTS"] = os.pathsep.join([*extra, str(out)])
+    inbox: "queue.Queue[dict]" = queue.Queue()
+    srv = make_server(a.host, a.port, inbox, log=lambda m: say("receiver", m))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    say("receiver", f"listening on http://{a.host}:{a.port}/ for Alertmanager webhooks; evidence goes to {out}")
+    deadline = time.time() + a.timeout if a.once and a.timeout else None
+    try:
+        while True:
+            try:
+                item = inbox.get(timeout=max(0.1, deadline - time.time()) if deadline else None)
+            except queue.Empty:
+                raise RuntimeError(f"no firing Alertmanager notification within {a.timeout:.0f} s")
+            alerts = [x["labels"].get("alertname", "alert") for x in item["payload"]["alerts"] if x.get("status") == "firing"]
+            say("receiver", f"webhook from Alertmanager at {item['received_at']}: firing {', '.join(alerts)}")
+            try:
+                dest = handle(item, out, a.metrics_url, a.logs_cmd, a.log_lines, a.service)
+            except IngestError as exc:
+                say("receiver", f"refused: {exc}")
+                if a.once:
+                    raise
+                continue
+            inc = json.loads(dest.read_text())
+            say("receiver", f"wrote {dest}: {inc['id']} on {inc['service']}, {len(inc['alerts'])} firing alert(s), "
+                            f"{len(inc['logs'])} log line(s), scrape {'attached' if inc.get('metrics_text') else 'none'}")
+            if a.run:
+                run_incident(Workspace(), inc["id"], make_reasoner(a.model), make_approver(a.yes, a.approver))
+            if a.once:
+                return
+    finally:
+        srv.shutdown()
+
+
 def _dispatch(a) -> None:
+    if a.cmd == "receive":
+        receive(a)
+        return
     if a.cmd == "ingest":
         inc_id = ingest(a)
         if not a.run:

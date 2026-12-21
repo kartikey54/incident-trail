@@ -1,0 +1,12 @@
+route:
+  receiver: incident-trail
+  group_by: [service]
+  group_wait: 20s
+  group_interval: 1m
+  repeat_interval: 1h
+receivers:
+  - name: incident-trail
+    webhook_configs:
+      # `python3 -m incident_trail receive` on the host. On Linux without Docker Desktop, start it with --host 0.0.0.0.
+      - url: http://host.docker.internal:9095/alertmanager
+        send_resolved: false

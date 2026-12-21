@@ -1,0 +1,24 @@
+# Live alert example: a real service fills its real volume, Prometheus fires real alerts, Alertmanager posts the
+# real webhook to `incident_trail receive` on the host. Ports are bound to 127.0.0.1 only.
+name: incident-trail-live
+services:
+  exports-api:
+    image: python:3.12-alpine
+    command: ["python3", "-u", "/app/app.py"]
+    volumes: ["./app.py:/app/app.py:ro"]
+    tmpfs: ["/var/tmp/exports:size=16m"]
+    ports: ["127.0.0.1:18080:8080"]
+  loadgen:
+    image: python:3.12-alpine
+    command: ["python3", "-u", "/app/loadgen.py"]
+    volumes: ["./loadgen.py:/app/loadgen.py:ro"]
+    depends_on: [exports-api]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./alerts.yml:/etc/prometheus/alerts.yml:ro"]
+    ports: ["127.0.0.1:19090:9090"]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    volumes: ["./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:19093:9093"]

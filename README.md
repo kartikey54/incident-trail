@@ -12,11 +12,11 @@
 |---|---|---|---|
 | repeats reused the right lesson (4 repeats x 3 Claude runs) | wrong lessons accepted: every look-alike was rejected in writing | model input tokens on repeats vs a fair control (all eight: -11%; look-alikes cost +8 to +24%) | share lessons through one Meko project; the other team's checks flow back into the owner's lesson history |
 
-Scope: 8 synthetic incidents with a hidden ground-truth cause, plus 2 held-out incidents and a second failure family ([below](#beyond-the-eight-held-out-incidents-and-a-second-failure-family)), and **3 real public postmortems replayed as incidents** ([below](#three-real-public-postmortems-replayed)); live alerts come in through an Alertmanager webhook (`ingest`). Remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
+Scope: 8 synthetic incidents with a hidden ground-truth cause, plus 2 held-out incidents and a second failure family ([below](#beyond-the-eight-held-out-incidents-and-a-second-failure-family)), and **3 real public postmortems replayed as incidents** ([below](#three-real-public-postmortems-replayed)); and **a live alert from a running service**, end to end through Prometheus and Alertmanager ([below](#a-live-alert-end-to-end)). Remediation is simulated. Built for ContextCon "Remember Everything", theme **Show Your Work**, with **Never Solve It Twice** as the payoff.
 
 Demo video (3:26, plays in the browser): [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/#video) · Live audit reports: [kartikey54.github.io/incident-trail](https://kartikey54.github.io/incident-trail/) · [Slides (PDF)](docs/IncidentTrail-deck.pdf) · [CI run: fresh Linux, Meko installed from scratch, demo and all tests](https://github.com/kartikey54/incident-trail/actions/workflows/ci.yml)
 
-**Jump to:** [Meko parts](#how-each-part-of-meko-is-used) · [Explain a decision](#can-you-explain-why-the-agent-rolled-back-production-in-under-two-minutes) · [Results](#results) · [Held-out and a second failure family](#beyond-the-eight-held-out-incidents-and-a-second-failure-family) · [Real public postmortems](#three-real-public-postmortems-replayed) · [Shared memory across teams](#shared-memory-across-teams-through-a-meko-project) · [YugabyteDB](#built-on-yugabytedb-blended-into-meko) · [Quick start](#quick-start) · [Use it on your own incidents](#use-it-on-your-own-incidents) · [Honest notes](#honest-notes) · [All the details](docs/DETAILS.md)
+**Jump to:** [Meko parts](#how-each-part-of-meko-is-used) · [Explain a decision](#can-you-explain-why-the-agent-rolled-back-production-in-under-two-minutes) · [Results](#results) · [Held-out and a second failure family](#beyond-the-eight-held-out-incidents-and-a-second-failure-family) · [Real public postmortems](#three-real-public-postmortems-replayed) · [Live alert](#a-live-alert-end-to-end) · [Shared memory across teams](#shared-memory-across-teams-through-a-meko-project) · [YugabyteDB](#built-on-yugabytedb-blended-into-meko) · [Quick start](#quick-start) · [Use it on your own incidents](#use-it-on-your-own-incidents) · [Honest notes](#honest-notes) · [All the details](docs/DETAILS.md)
 
 ## How each part of Meko is used
 
@@ -133,6 +133,29 @@ The pool lesson came back on PUB-203 and was **rejected in writing** (only `rece
 
 **Two bugs real data found, both fixed:** `db_healthy` fired with no database metrics (PUB-201, a database failover, read "database healthy"); and after an escalation without a diagnosis the postmortem agent still proposed a lesson with root cause "unknown". `PublicPostmortemTest` pins the rule-engine behaviour (no lesson fires, it escalates, the source is hidden).
 
+## A live alert, end to end
+
+The incidents above are files. This one is not: a real service breaks, Prometheus notices, Alertmanager pages, and IncidentTrail takes the webhook. One command (Docker and a running Meko):
+
+```sh
+examples/live-alert/run.sh            # rule engine
+examples/live-alert/run.sh claude     # Claude reads the evidence
+```
+
+`examples/live-alert/docker-compose.yml` starts four containers on 127.0.0.1: **exports-api**, a small service with a real bug (it writes export files to a 16 MiB tmpfs volume and never deletes them), a load generator, **Prometheus** (scrapes every 5 s; `VolumeAlmostFull` and `HighErrorRate` rules) and **Alertmanager**, whose webhook points at `python3 -m incident_trail receive` on the host. When the page arrives, the receiver scrapes the service's `/metrics` and reads its container logs at that moment, saves the raw webhook, scrape and logs next to the incident file, and runs the three agents. The stack stops when the run ends.
+
+**Recorded run** (Claude Sonnet 5.5, local Meko, 2026-12-21; [docs/live-alert-claude.txt](docs/live-alert-claude.txt); raw evidence in [examples/live-alert/recorded/](examples/live-alert/recorded/)):
+
+| Time (UTC) | What happened |
+|---|---|
+| 10:47:28 | the volume fills; `POST /v1/exports` goes 201 -> 500 with `OSError: [Errno 28] No space left on device` |
+| 10:47:37 | Prometheus fires `VolumeAlmostFull` (warning) |
+| 10:47:52 | Prometheus fires `HighErrorRate` (critical, 5xx 12.7%) |
+| 10:47:57 | Alertmanager posts one grouped webhook; the receiver attaches the scrape and 95 log lines |
+| by 10:48:47 | the whole run, 50 s: triage: volume 100% full, ENOSPC on writes, reads unaffected, no deploy (95%); it kept `VolumeAlmostFull` as related instead of ruling it out; remediation chose "free space on the volume" over a rollback or a restart |
+
+What it found about IncidentTrail: a human had approved the disk lesson from INC-111 (the same failure family on another service) just before, but Meko's search for this page returned that incident's hypothesis and outcome memories, not the promoted lesson, so the lesson check did not run; the remediation agent took INC-111's fix from those memories. Retrieval for lessons written in a different voice than the new page is the next thing to fix. The fix and the verify step stay simulated, and the output says so. With the rule engine, the same path names the same cause (`tests/test_receive.py` replays the recorded webhook, scrape and logs without Docker; CI also runs the whole stack).
+
 ## Shared memory across teams, through a Meko project
 
 One team's hard-won lesson should help the next team, and the next team's experience should flow back. `python3 -m incident_trail share` runs three teams, each with its own Meko datapack and its own agents:
@@ -214,6 +237,16 @@ python3 -m incident_trail ingest data/alertmanager/example-webhook.json \
 python3 -m incident_trail ingest - --run --yes < payload.json      # read stdin, then run the three agents on it
 ```
 
+**Live, from Alertmanager.** `receive` is a webhook receiver: point an Alertmanager `webhook_configs` URL at it and every firing notification becomes an incident with the evidence taken when it arrived ([the live example](#a-live-alert-end-to-end) wires this up):
+
+```sh
+python3 -m incident_trail --model claude receive --port 9095 \
+    --metrics-url http://my-service:8080/metrics \
+    --logs-cmd "kubectl logs deploy/my-service --since=15m" --run
+```
+
+It answers Alertmanager with 200 before the agents start, ignores resolved-only notifications, binds 127.0.0.1 unless told otherwise, and writes a failed scrape or logs command into the evidence instead of hiding it. Without `--yes` it asks you before the (simulated) fix.
+
 A payload with no firing alerts, no `alerts` list or no service label is refused in one sentence. `IngestTest` covers the mapping, the refusals, evidence reaching the detectors, and the file being found by `run`.
 
 **By hand.** An incident is one JSON file. Put yours in a folder and point IncidentTrail at it; the bundled ones are the templates (`data/incidents/INC-105.json` uses raw Prometheus text, `INC-107.json` a `pg_stat_activity` table).
@@ -247,11 +280,11 @@ Required: `id`, `title`, `service`, `opened_at`, `alerts`, `logs` and `after_fix
 python3 -m unittest discover -s tests -v
 ```
 
-38 tests: signal detection on every incident (including raw Prometheus text and `pg_stat_activity`), the held-out pair, the disk-full family, the three public postmortems, lesson matching over the whole sequence against the ground truth, the Alertmanager `ingest` mapping, the hash chain, SQL scores, and the wait for a promoted lesson to become searchable. End-to-end tests run against a real Meko in throwaway datapacks (reuse and rejection in the trace, track-record history, tampering, reject-then-resume, sharing across teams); they skip themselves when no Meko is running, and CI runs them all. Full list: [docs/DETAILS.md](docs/DETAILS.md#tests-in-detail).
+42 tests: signal detection on every incident (including raw Prometheus text and `pg_stat_activity`), the held-out pair, the disk-full family, the three public postmortems, lesson matching over the whole sequence against the ground truth, the Alertmanager `ingest` mapping, the live `receive` path on the recorded webhook, scrape and logs, the hash chain, SQL scores, and the wait for a promoted lesson to become searchable. End-to-end tests run against a real Meko in throwaway datapacks (reuse and rejection in the trace, track-record history, tampering, reject-then-resume, sharing across teams); they skip themselves when no Meko is running, and CI runs them all. Full list: [docs/DETAILS.md](docs/DETAILS.md#tests-in-detail).
 
 ## Honest notes
 
-- **Most data is synthetic.** 12 incidents are synthetic; 3 replay published postmortems from their public timelines (not raw production logs). Nothing touches real infrastructure: "execute" is simulated and the after-fix metrics come from the incident file.
+- **Most data is synthetic.** 12 incidents are synthetic; 3 replay published postmortems from their public timelines (not raw production logs); 1 is a live alert from a small service built to fail (its alert, scrape and logs are real; the service is a toy). Nothing touches real infrastructure: "execute" is simulated and the after-fix metrics come from the incident file.
 - **In Claude mode the model reads the raw evidence.** Claude names the signals from the logs, Prometheus text, config audit and `pg_stat_activity` itself; a small code detector runs beside it and the trace records both and any disagreement. Matching lessons, ruling out alerts, diagnosing, planning and writing lessons are Claude's answers. The rule engine is the offline fallback for CI; its detector knows the metric and log shapes used in these synthetic incidents, so its perfect score says little on its own; the held-out incidents (above) are the fairer test of it.
 - **The ground truth is ours.** Each incident file names its true cause for scoring. The agents never see it (a test checks this). Eight incidents is a small set: the scores show the mechanism works, not how often it would work in production.
 - **Minutes are illustrative.** They come from a fixed cost per step type (ruling out alerts 9 minutes, checking a lesson 1), so they show which steps ran, not a measurement. The measured numbers are model tokens, model calls and wall-clock seconds.

@@ -1,0 +1,57 @@
+{
+ "receiver": "incident-trail",
+ "status": "firing",
+ "alerts": [
+  {
+   "status": "firing",
+   "labels": {
+    "alertname": "HighErrorRate",
+    "instance": "exports-api:8080",
+    "job": "exports-api",
+    "service": "exports-api",
+    "severity": "critical"
+   },
+   "annotations": {
+    "description": "exports-api 5xx rate is 10.2% (threshold 2%)",
+    "summary": "5xx above 2% for 15s",
+    "value": "10.2%"
+   },
+   "startsAt": "2026-12-21T10:47:52.661Z",
+   "endsAt": "0001-01-01T00:00:00Z",
+   "generatorURL": "http://f571ae7a4cbf:9090/graph?g0.expr=exports_http_5xx_percent+%3E+2&g0.tab=1",
+   "fingerprint": "a960283ea1271009"
+  },
+  {
+   "status": "firing",
+   "labels": {
+    "alertname": "VolumeAlmostFull",
+    "instance": "exports-api:8080",
+    "job": "exports-api",
+    "mount": "/var/tmp/exports",
+    "service": "exports-api",
+    "severity": "warning"
+   },
+   "annotations": {
+    "summary": "exports-api scratch volume 100% used",
+    "value": "100%"
+   },
+   "startsAt": "2026-12-21T10:47:37.661Z",
+   "endsAt": "0001-01-01T00:00:00Z",
+   "generatorURL": "http://f571ae7a4cbf:9090/graph?g0.expr=exports_volume_used_percent+%3E+85&g0.tab=1",
+   "fingerprint": "a2e2fde1a4efbd10"
+  }
+ ],
+ "groupLabels": {
+  "service": "exports-api"
+ },
+ "commonLabels": {
+  "instance": "exports-api:8080",
+  "job": "exports-api",
+  "service": "exports-api"
+ },
+ "commonAnnotations": {},
+ "externalURL": "http://ee2e12931e61:9093",
+ "version": "4",
+ "groupKey": "{}:{service=\"exports-api\"}",
+ "truncatedAlerts": 0
+}

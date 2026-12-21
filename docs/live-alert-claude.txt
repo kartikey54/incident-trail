@@ -1,0 +1,83 @@
+# Live alert, Claude Sonnet 5.5, local Meko, 2026-12-21. One run, nothing replayed.
+# examples/live-alert: exports-api (a real process with a real bug: export files are never deleted) writes to a 16 MiB
+# tmpfs volume under steady load. The volume filled at 10:47:28Z and writes failed with ENOSPC. Prometheus scraped it
+# every 5 s, fired VolumeAlmostFull (10:47:37Z) and HighErrorRate (10:47:52Z); Alertmanager grouped them and posted its
+# webhook to `incident_trail receive` on the host, which scraped /metrics and read the container logs at that moment.
+# The raw webhook, scrape, logs and the incident file it became are in examples/live-alert/recorded/.
+# First, a human approved the two lessons from INC-111 (the same failure family on another service). Reset/seed
+# output omitted. Docker "Container ... Started" lines omitted.
+#
+# What this run shows, and what it does not:
+# - Real: the alert, the webhook payload, the scrape (5xx 12.7%, volume 100%) and the log lines. Triage named the cause
+#   from them, including when it started (POST /v1/exports 201 -> 500 at 10:47:28Z) and that reads were unaffected.
+# - Triage's lesson check did not run: Meko's search returned the INC-111 hypothesis and outcome memories but not the
+#   promoted INC-111 lessons for this query (a manual probe found them only with a plainer query). The remediation
+#   agent picked INC-111's fix from those memories. The scorer has no ground truth for a live alert, so it counts this
+#   run as "correctly not reused"; by construction it is the disk-full family, so read it as a missed lesson check.
+# - The fix and the verify step are simulated: IncidentTrail never touches your systems. The verify line says so.
+# Model tokens: 6,544 in for INC-111, 19,540 in for the live alert (measured by the API).
+
+[     triage] stored 4 evidence artifacts in Meko (sha256 cc8f8973, 67bbedf5, a11ca761, e1d0780e)
+[     triage] signals (claude): db_healthy, disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] context_search -> 2 runbook
+[     triage] rule out node_disk_used_percent: unrelated (The alert is on log-shipper-2, a log node that serves no user traffic, so it cannot cause the reports-api 5xx; the 5xx errors come from the reports-api scratch volume at /var/tmp/exports, which is 100% full.)
+[     triage] hypothesis: The reports-api scratch volume (/var/tmp/exports, PVC reports-api-scratch) is 100% full, so export writes fail with ENOSPC and return 5xx while reads still succeed; the DB and connection pool are healthy. (93%)
+[     triage]   - ENOSPC 'No space left on device' on /var/tmp/exports
+[     triage]   - kubelet_volume_used_percent 100 for reports-api-scratch
+[     triage]   - POST /v1/exports 500 while GET /v1/reports 200
+[     triage]   - DB healthy: CPU 22%, 0 lock waits, pool 6/30
+[     triage]   - Last deploy 2 days prior, config change only EXPORT_FORMAT_DEFAULT csv->xlsx
+[remediation] read triage's hypothesis from shared memory (INC-111 hypothesis (93%): The reports-api scratch volume (/var/tmp/exp...)
+[remediation] CHOSEN   Free space on the scratch volume by deleting stale export files (older than 60 minutes), then confirm usage dropped and POST /v1/exports recovers: The volume is 100% full with ENOSPC on writes only, which matches the volume-full runbook symptoms, and deleting stale scratch files is the fastest low-risk way to restore export writes.
+[remediation] rejected Expand the PVC reports-api-scratch to give more headroom (follow-up if cleanup does not hold or the volume refills quickly): This adds capacity, but it depends on the storage class allowing expansion and does not clear the existing backlog, so it is better as a follow-up.
+[remediation] rejected Roll back reports-api to v5.7.2 to revert the EXPORT_FORMAT_DEFAULT csv->xlsx change: The disk is already full and the DB is healthy, so a rollback would not free space; the xlsx default is at most a contributor to faster growth, not the cause of the outage.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): kubectl exec deploy/reports-api -- sh -c 'find /var/tmp/exports -type f -mmin +60 -delete; df -h /var/tmp/exports'
+[remediation] verified: 5xx 5.4% -> 0.1%
+[ postmortem] postmortem stored as artifact sha256 06d02fffd1af
+[ postmortem] proposed lesson: Rule: when only write endpoints return 5xx while reads succeed, the DB is healthy (low CPU, no lock waits, poo...
+[ postmortem] proposed lesson: Guardrail: add a kubelet_volume_used_percent alert (e.g. at 80%) on reports-api-scratch plus automated TTL cle...
+[       meko] Meko tool calls this run: 38 (9 distinct tools)
+
+$ python3 -m incident_trail --model claude learnings INC-111 --approve
+[      human] lesson 7811b9e6 (proposed by the postmortem agent): Guardrail: add a kubelet_volume_used_percent alert (e.g. at 80%) on reports-api-scratch plus automated TTL cleanup of ex...
+[      human] lesson 57eafc6b (proposed by the postmortem agent): Rule: when only write endpoints return 5xx while reads succeed, the DB is healthy (low CPU, no lock waits, pool not satu...
+[      human] on-call engineer approved 2 lessons -> memory_promote -> shared team knowledge
+[       meko] Meko tool calls this run: 27 (9 distinct tools)
+
+$ examples/live-alert/run.sh claude
+stack up: exports-api fills its 16 MiB scratch volume in about 30 s; alerts fire about a minute later
+[   receiver] listening on http://127.0.0.1:9095/ for Alertmanager webhooks; evidence goes to .incident-trail/live
+[   receiver] webhook from Alertmanager at 2026-12-21T10:47:57Z: firing HighErrorRate, VolumeAlmostFull
+[   receiver] wrote .incident-trail/live/AM-2C2B55.json: AM-2C2B55 on exports-api, 2 firing alert(s), 97 log line(s), scrape attached
+[       meko] AM-2C2B55 opened: HighErrorRate on exports-api (+1 more) (reasoner: claude, claude-sonnet-5-5)
+[     triage] stored 4 evidence artifacts in Meko (sha256 8f647a7c, 40060a12, 4f53cda1, c8041bb1)
+[     triage] signals (claude): disk_full_in_logs, no_recent_deploy, volume_nearly_full
+[     triage] context_search -> 1 runbook, 2 memory, 3 conversation
+[     triage] rule out VolumeAlmostFull: RELATED (The scratch volume /var/tmp/exports is 100% full, and the logs show ENOSPC (Errno 28) errors on export writes that match the 500s behind HighErrorRate.)
+[     triage] hypothesis: The exports-api scratch volume at /var/tmp/exports (16 MiB) is 100% full, so export writes fail with ENOSPC and return 500 while reads still succeed; there was no deploy or config change. (95%)
+[     triage]   - ENOSPC 'No space left on device' on /var/tmp/exports
+[     triage]   - exports_volume_used_percent 100
+[     triage]   - POST /v1/exports 201 -> 500 at 10:47:28
+[     triage]   - no deploys or config changes
+[     triage]   - reads (200s) unaffected
+[remediation] read triage's hypothesis from shared memory (AM-2C2B55 hypothesis (95%): The exports-api scratch volume at /var/tmp...)
+[remediation] CHOSEN   Free space on the scratch volume by deleting stale export files (older than 60 minutes), then confirm usage dropped and POST /v1/exports recovers: The approved learning from INC-111 (memory:33a9b55b) covers this exact disk_full cause (ENOSPC on /var/tmp/exports with reads healthy and no deploy), so only its prescribed remediation is given.
+[      human] approved by on-call engineer (--yes)
+[remediation] executed (simulated): find /var/tmp/exports -type f -mmin +60 -delete && df -h /var/tmp/exports && curl -s -o /dev/null -w '%{http_code}\n' -X POST /v1/exports
+[remediation] verified (simulated after-fix numbers; nothing was changed): 5xx 12.7% -> 0.1%
+[ postmortem] postmortem stored as artifact sha256 132f37ef8d1a
+[ postmortem] proposed lesson: When write endpoints start returning 500 while reads stay healthy, ENOSPC / 'No space left on device' appears ...
+[ postmortem] proposed lesson: Guardrail: add a volume-usage alert on exports_volume_used_percent well below 100% and an automated cleanup/TT...
+$ python3 -m incident_trail report
+
+  incident  service        steps model calls  tokens in  wall s illus. min  reused lesson       rejected
+  AM-2C2B55 exports-api       13           5     19,540    49.8         33  -                          0
+  INC-111   reports-api       13           5      6,544    35.0         33  -                          0
+  ledger: sqlite (SQLite 3.55.0). Tokens: measured by the model API. Wall seconds: measured. Minutes: illustrative, a fixed cost per step type.
+  Meko datapack_metrics: 6 searches over a 39,508-token datapack; Meko's estimate 13,600 tokens sent, 196,400 saved (94%) against sending the whole knowledge base; relevance 58% high or mid
+  lesson checks: 0 | correct accepts 0 | correct rejects 0 | wrong accepts 0 | missed accepts 0
+  incidents: correctly not reused 2 (C2B55, 111) | diagnosis right 1/2
+
+[       meko] Meko tool calls this run: 1 (1 distinct tools)
+

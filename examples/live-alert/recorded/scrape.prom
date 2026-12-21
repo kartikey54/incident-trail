@@ -1,0 +1,11 @@
+# scraped 2026-12-21T10:47:57Z from http://127.0.0.1:18080/metrics
+# HELP exports_http_5xx_percent share of requests in the last 60 s that returned 5xx
+# TYPE exports_http_5xx_percent gauge
+exports_http_5xx_percent{service="exports-api"} 12.7
+# TYPE exports_volume_used_percent gauge
+exports_volume_used_percent{service="exports-api",mount="/var/tmp/exports"} 100.0
+exports_volume_size_bytes{service="exports-api",mount="/var/tmp/exports"} 16777216
+# TYPE exports_http_requests_total counter
+exports_http_requests_total{service="exports-api",code="200"} 186
+exports_http_requests_total{service="exports-api",code="201"} 32
+exports_http_requests_total{service="exports-api",code="500"} 30
